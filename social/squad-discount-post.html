@@ -1,49 +1,42 @@
 <!DOCTYPE html><html><head><meta charset="utf-8">
-<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Inter:wght@500;700;800&display=block" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Caveat+Brush&family=Inter:wght@500;700;800&display=block" rel="stylesheet">
 <style>
 *{margin:0;padding:0;box-sizing:border-box}
-:root{--bg:oklch(14% .02 30);--ink:oklch(98% .01 80);--red:oklch(66% .22 32);--gold:oklch(75% .19 65);--muted:oklch(72% .02 80)}
+:root{--bg:oklch(14% .02 30);--ink:oklch(98% .01 80);--red:oklch(60% .22 30);--gold:oklch(78% .17 70)}
 html,body{width:1080px;height:1350px}
 body{background:var(--bg);color:var(--ink);font-family:Inter,sans-serif;position:relative;overflow:hidden}
-.glow{position:absolute;inset:0;background:radial-gradient(900px 600px at 50% 0%,oklch(66% .22 32 / .32),transparent 70%),radial-gradient(700px 500px at 100% 100%,oklch(75% .19 65 / .14),transparent 70%)}
-.grain{position:absolute;inset:0;opacity:.05;background-image:repeating-linear-gradient(45deg,#fff 0 1px,transparent 1px 6px)}
-.wrap{position:relative;padding:64px 70px 0}
-.top{display:flex;align-items:center;justify-content:space-between}
-.logo{width:112px;height:112px;border-radius:50%;background:url(../public/brand/logo.jpg) -40px -22px/185px no-repeat;border:5px solid var(--ink);box-shadow:0 0 0 6px var(--red)}
-.pill{font:800 24px Inter;letter-spacing:.28em;text-transform:uppercase;color:var(--bg);background:var(--gold);padding:14px 26px;border-radius:99px}
-h1{margin-top:40px;font:400 150px/.88 'Bebas Neue';letter-spacing:.01em}
+.photo{position:absolute;left:0;right:0;top:0;height:880px;background:url(../public/menu/banner-spread-clean.jpg) center 40%/cover}
+.photo:after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,.35) 0%,rgba(0,0,0,0) 22%,rgba(0,0,0,0) 45%,oklch(14% .02 30) 100%)}
+.logo{position:absolute;left:56px;top:52px;width:120px;height:120px;border-radius:50%;background:url(../public/brand/logo.jpg) -43px -24px/198px no-repeat;border:5px solid var(--ink);box-shadow:0 10px 30px rgba(0,0,0,.5)}
+.tag{position:absolute;right:52px;top:66px;background:var(--gold);color:oklch(18% .03 30);font:400 50px/1 'Bebas Neue';letter-spacing:.06em;padding:16px 26px 10px;transform:rotate(4deg);box-shadow:0 12px 30px rgba(0,0,0,.45)}
+.head{position:absolute;left:0;right:0;top:650px;text-align:center}
+.script{font:400 72px/1 'Caveat Brush';color:var(--gold);transform:rotate(-3deg);text-shadow:0 4px 20px rgba(0,0,0,.6)}
+h1{margin-top:4px;font:400 168px/.88 'Bebas Neue';letter-spacing:.01em;text-shadow:0 8px 40px rgba(0,0,0,.6)}
 h1 span{color:var(--red)}
-.sub{margin-top:18px;font:500 34px/1.3 Inter;color:oklch(88% .015 80)}
-.sub b{color:var(--ink);font-weight:800}
-.rows{margin-top:44px;display:flex;flex-direction:column;gap:18px}
-.row{height:172px;border-radius:22px;display:flex;align-items:center;justify-content:space-between;padding:0 34px 0 34px;position:relative;overflow:hidden}
-.row .who{display:flex;flex-direction:column;gap:10px}
-.row .n{font:400 58px/1 'Bebas Neue';letter-spacing:.04em}
-.row .ppl{display:flex;gap:6px}
-.row .ppl svg{width:30px;height:34px}
-.row .pct{display:flex;align-items:baseline;gap:10px}
-.row .pct b{font:400 128px/1 'Bebas Neue';letter-spacing:.01em}
-.row .pct i{font:400 46px/1 'Bebas Neue';font-style:normal;letter-spacing:.06em}
-.r1{width:64%;background:oklch(26% .06 32)}
-.r2{width:76%;background:oklch(38% .12 32)}
-.r3{width:88%;background:oklch(52% .18 32)}
-.r4{width:100%;background:var(--red);box-shadow:0 20px 60px oklch(66% .22 32 / .35)}
-.r1 .pct b{color:var(--red)} .r2 .pct b{color:oklch(80% .14 50)}
-.cap{position:absolute;right:72px;bottom:112px;font:500 17px Inter;letter-spacing:.02em;color:oklch(72% .02 80 / .38)}
-.foot{position:absolute;left:70px;right:70px;bottom:52px;display:flex;justify-content:space-between;font:400 30px 'Bebas Neue';letter-spacing:.26em;color:var(--muted)}
-.foot b{color:var(--ink);font-weight:400}
+.badges{position:absolute;left:40px;right:40px;top:948px;display:flex;justify-content:space-between;align-items:center}
+.b{width:228px;height:228px;border-radius:50%;background:var(--red);position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;box-shadow:0 16px 36px rgba(0,0,0,.55)}
+.b:before{content:"";position:absolute;inset:11px;border-radius:50%;border:3px dashed oklch(98% .01 80 / .7)}
+.b .n{font:400 34px/1 'Bebas Neue';letter-spacing:.08em}
+.b .p{font:400 100px/.9 'Bebas Neue';margin-top:4px}
+.b .o{font:400 30px/1 'Bebas Neue';letter-spacing:.2em}
+.b1{transform:rotate(-6deg)} .b2{transform:rotate(4deg) translateY(-14px)} .b3{transform:rotate(-3deg)}
+.b4{width:250px;height:250px;background:var(--gold);color:oklch(18% .03 30);transform:rotate(6deg) translateY(-10px)}
+.b4:before{border-color:oklch(18% .03 30 / .55)}
+.b4 .p{font-size:112px}
+.more{position:absolute;left:0;right:0;bottom:92px;text-align:center;font:400 44px/1 'Caveat Brush';color:oklch(88% .015 80)}
+.more b{color:var(--gold);font-weight:400}
+.cap{position:absolute;left:0;right:0;bottom:44px;text-align:center;font:500 17px Inter;letter-spacing:.02em;color:oklch(72% .02 80 / .38)}
 </style></head><body>
-<div class="glow"></div><div class="grain"></div>
-<div class="wrap">
- <div class="top"><div class="logo"></div><div class="pill">This week only</div></div>
- <h1>Special <span>discount</span></h1>
- <div class="sub">The more of you, <b>the more you save.</b></div>
- <div class="rows" id="rows"></div>
+<div class="photo"></div>
+<div class="logo"></div>
+<div class="tag">This week only</div>
+<div class="head"><div class="script">Bring the whole table!</div><h1>Special <span>discount</span></h1></div>
+<div class="badges">
+ <div class="b b1"><div class="n">2 people</div><div class="p">10%</div><div class="o">off</div></div>
+ <div class="b b2"><div class="n">3 people</div><div class="p">20%</div><div class="o">off</div></div>
+ <div class="b b3"><div class="n">4 people</div><div class="p">30%</div><div class="o">off</div></div>
+ <div class="b b4"><div class="n">5 people</div><div class="p">40%</div><div class="o">off</div></div>
 </div>
+<div class="more">The more of you, <b>the more you save.</b></div>
 <div class="cap">*Maximum discount is capped at 40%.</div>
-<div class="foot"><b>Fresh Noodles</b><span>Asia closer than ever</span></div>
-<script>
-const P='<svg viewBox="0 0 30 34"><circle cx="15" cy="9" r="8" fill="currentColor"/><path d="M1 34c0-9 6-14 14-14s14 5 14 14z" fill="currentColor"/></svg>';
-document.getElementById('rows').innerHTML=[[2,10],[3,20],[4,30],[5,40]].map(([n,p],i)=>`<div class="row r${i+1}"><div class="who"><div class="n">${n} people</div><div class="ppl">${P.repeat(n)}</div></div><div class="pct"><b>${p}%</b><i>off</i></div></div>`).join('');
-</script>
 </body></html>
