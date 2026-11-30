@@ -1,4 +1,5 @@
 import { isSuperAdmin } from "@/lib/analytics/auth";
+import { isPosKey } from "@/lib/analytics/pos";
 import { keys, run, sameOrigin } from "@/lib/analytics/store";
 
 const KEEP = new Set<string>([keys.telegramChat]);
@@ -18,7 +19,7 @@ export async function POST(req: Request) {
       const [page] = await run([["SCAN", cursor, "MATCH", "fn:*", "COUNT", 500]]);
       const [next, found] = page as [string, string[]];
       cursor = String(next);
-      const stats = found.filter((key) => !KEEP.has(key) && !isLoginLock(key));
+      const stats = found.filter((key) => !KEEP.has(key) && !isLoginLock(key) && !isPosKey(key));
       if (stats.length) await run([["DEL", ...stats]]);
     } while (cursor !== "0");
     return Response.json({ ok: true });

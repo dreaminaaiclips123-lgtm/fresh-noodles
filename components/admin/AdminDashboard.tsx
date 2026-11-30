@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { AdminStrings } from "@/lib/admin-i18n";
 import { LanguageButton, useAdminStrings } from "./AdminFrame";
+import PosPanel from "./PosPanel";
 
 const PULSE_MS = 5_000;
 // Slower checks on a screen nobody is touching, and a full reload now and then
@@ -311,6 +312,10 @@ export default function AdminDashboard({ name, isSuper }: { name: string; isSupe
           </button>
         </div>
       </header>
+
+      <PosPanel />
+
+      <h2 className="mt-12 font-display text-3xl tracking-wide text-accent">{t.websiteTitle}</h2>
 
       {newOrder !== null && (
         <p role="status" className="mt-6 rounded-xl bg-gold px-4 py-3 text-sm font-bold text-gold-ink">
