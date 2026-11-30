@@ -28,7 +28,7 @@ export const metadata: Metadata = {
     template: "%s | Fresh Noodles",
   },
   description:
-    "Fresh Noodles (FN) — Asian fusion noodles, wok mains and appetizers, made fresh at Agora Mall and Arabella Plaza, New Cairo. Order for delivery.",
+    "Fresh Noodles (FN) — Asian fusion noodles, wok mains and appetizers, made fresh at Agora Mall, New Cairo. Order for delivery.",
   openGraph: {
     title: "Fresh Noodles | Asia Closer Than Ever",
     description:

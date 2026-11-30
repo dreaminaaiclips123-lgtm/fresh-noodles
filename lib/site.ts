@@ -28,5 +28,5 @@ export type Branch = {
 
 export const BRANCHES: Branch[] = [
   { id: "agora-mall", name: "Agora Mall", area: "New Cairo, Egypt" },
-  { id: "arabella-plaza", name: "Arabella Plaza", area: "New Cairo, Egypt" },
+  // Arabella Plaza closed in late 2026 and became a delivery-only cloud kitchen.
 ];

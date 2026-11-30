@@ -24,7 +24,7 @@ export default function Visit() {
         <div className="mt-12 grid grid-cols-1 gap-6 sm:grid-cols-2">
           {BRANCHES.map((branch, i) => {
             const mapsHref = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
-              `${branch.name}, ${branch.area}`
+              `${branch.name}, ${branch.area}`,
             )}`;
             return (
               <Reveal key={branch.id} delay={i * 80}>
@@ -46,59 +46,59 @@ export default function Visit() {
               </Reveal>
             );
           })}
-        </div>
 
-        <Reveal delay={160} className="mt-6">
-          <div className="rounded-2xl border border-line px-8 py-9">
-            <h3 className="font-display text-2xl tracking-wide text-ink">
-              Order &amp; Follow
-            </h3>
-            <ul className="mt-4 flex flex-col gap-3 text-ink">
-              <li>
-                <a
-                  href={SITE.instagram}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="sweep-link inline-flex items-center gap-2"
-                >
-                  <IconBrandInstagram size={18} aria-hidden />
-                  @freshnoodles.eg
-                </a>
-              </li>
-              <li>
-                <a
-                  href={SITE.facebook}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="sweep-link inline-flex items-center gap-2"
-                >
-                  <IconBrandFacebook size={18} aria-hidden />
-                  Facebook page
-                </a>
-              </li>
-              <li>
-                <a
-                  href={`https://wa.me/${SITE.orderWhatsappNumber}`}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="sweep-link inline-flex items-center gap-2"
-                >
-                  <IconBrandWhatsapp size={18} aria-hidden />
-                  Order on WhatsApp
-                </a>
-              </li>
-              <li>
-                <a
-                  href={`tel:+${SITE.whatsappNumber}`}
-                  className="sweep-link inline-flex items-center gap-2"
-                >
-                  <IconPhone size={18} aria-hidden />
-                  {SITE.phoneDisplay}
-                </a>
-              </li>
-            </ul>
-          </div>
-        </Reveal>
+          <Reveal delay={BRANCHES.length * 80}>
+            <div className="h-full rounded-2xl border border-line px-8 py-9">
+              <h3 className="font-display text-2xl tracking-wide text-ink">
+                Order &amp; Follow
+              </h3>
+              <ul className="mt-4 flex flex-col gap-3 text-ink">
+                <li>
+                  <a
+                    href={SITE.instagram}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="sweep-link inline-flex items-center gap-2"
+                  >
+                    <IconBrandInstagram size={18} aria-hidden />
+                    @freshnoodles.eg
+                  </a>
+                </li>
+                <li>
+                  <a
+                    href={SITE.facebook}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="sweep-link inline-flex items-center gap-2"
+                  >
+                    <IconBrandFacebook size={18} aria-hidden />
+                    Facebook page
+                  </a>
+                </li>
+                <li>
+                  <a
+                    href={`https://wa.me/${SITE.orderWhatsappNumber}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="sweep-link inline-flex items-center gap-2"
+                  >
+                    <IconBrandWhatsapp size={18} aria-hidden />
+                    Order on WhatsApp
+                  </a>
+                </li>
+                <li>
+                  <a
+                    href={`tel:+${SITE.whatsappNumber}`}
+                    className="sweep-link inline-flex items-center gap-2"
+                  >
+                    <IconPhone size={18} aria-hidden />
+                    {SITE.phoneDisplay}
+                  </a>
+                </li>
+              </ul>
+            </div>
+          </Reveal>
+        </div>
       </div>
     </section>
   );

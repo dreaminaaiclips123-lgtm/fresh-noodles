@@ -19,7 +19,7 @@ export default function Hero() {
           </h1>
           <p className="mt-6 max-w-md text-lg leading-relaxed text-muted">
             Fresh noodles, wok-fired mains and crispy appetizers — tossed to
-            order at Agora Mall and Arabella Plaza.
+            order at Agora Mall, New Cairo.
           </p>
 
           <div className="mt-9 flex flex-wrap items-center gap-4">
