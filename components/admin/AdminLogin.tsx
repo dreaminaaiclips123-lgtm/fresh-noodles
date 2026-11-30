@@ -5,6 +5,7 @@ import { LanguageButton, useAdminStrings } from "./AdminFrame";
 
 export default function AdminLogin() {
   const { t } = useAdminStrings();
+  const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -17,7 +18,7 @@ export default function AdminLogin() {
       const res = await fetch("/api/admin/login", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ password }),
+        body: JSON.stringify({ username, password }),
       });
       if (res.ok) return window.location.reload();
       setError((await res.json()).error ?? "signInFailed");
@@ -39,14 +40,29 @@ export default function AdminLogin() {
           <h1 className="font-display text-5xl tracking-wide text-ink">{t.adminTitle}</h1>
           <LanguageButton />
         </div>
-        <label htmlFor="admin-password" className="mt-8 block text-sm font-semibold text-muted">
+        <label htmlFor="admin-username" className="mt-8 block text-sm font-semibold text-muted">
+          {t.username}
+        </label>
+        <input
+          id="admin-username"
+          type="text"
+          autoComplete="username"
+          autoCapitalize="none"
+          autoCorrect="off"
+          spellCheck={false}
+          autoFocus
+          required
+          value={username}
+          onChange={(e) => setUsername(e.target.value)}
+          className="mt-2 w-full rounded-xl border border-line bg-surface-2 px-4 py-3 text-base text-ink"
+        />
+        <label htmlFor="admin-password" className="mt-5 block text-sm font-semibold text-muted">
           {t.password}
         </label>
         <input
           id="admin-password"
           type="password"
           autoComplete="current-password"
-          autoFocus
           required
           value={password}
           onChange={(e) => setPassword(e.target.value)}

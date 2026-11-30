@@ -50,7 +50,7 @@ export const keys = {
   live: "fn:live",
   recentOrders: "fn:orders:recent",
   telegramChat: "fn:telegram:chat",
-  loginFails: "fn:login:fails",
+  loginFails: (username: string) => `fn:login:fails:${username}`,
   visits: (day: string) => `fn:visits:${day}`,
   daily: (day: string) => `fn:daily:${day}`,
   weekItems: (week: string) => `fn:items:${week}`,

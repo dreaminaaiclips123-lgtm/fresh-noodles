@@ -1,5 +1,5 @@
 import { cookies } from "next/headers";
-import { ADMIN_COOKIE, passwordMatches, sessionValue } from "@/lib/analytics/auth";
+import { ADMIN_COOKIE, normalizeUsername, sessionValue, verifyLogin } from "@/lib/analytics/auth";
 import { keys, run, sameOrigin, storeReady } from "@/lib/analytics/store";
 
 const MAX_FAILS = 10;
@@ -10,22 +10,28 @@ export async function POST(req: Request) {
   // The lockout lives in the store, so login stays closed until it is connected.
   if (!storeReady()) return Response.json({ error: "Setup is not finished." }, { status: 503 });
 
-  const [fails] = await run([["GET", keys.loginFails]]);
+  const body = await req.json().catch(() => null);
+  const username = normalizeUsername(body?.username);
+  if (!username) return Response.json({ error: "Wrong username or password." }, { status: 401 });
+
+  // Lockout is per username, so one person's typos never lock the others out.
+  const failKey = keys.loginFails(username);
+  const [fails] = await run([["GET", failKey]]);
   if (Number(fails) >= MAX_FAILS) {
     return Response.json({ error: "Too many tries. Wait 15 minutes." }, { status: 429 });
   }
 
-  const body = await req.json().catch(() => null);
-  if (typeof body?.password !== "string" || !passwordMatches(body.password)) {
+  const user = verifyLogin(username, body?.password);
+  if (!user) {
     await run([
-      ["INCR", keys.loginFails],
-      ["EXPIRE", keys.loginFails, LOCK_SECONDS],
+      ["INCR", failKey],
+      ["EXPIRE", failKey, LOCK_SECONDS],
     ]);
-    return Response.json({ error: "Wrong password." }, { status: 401 });
+    return Response.json({ error: "Wrong username or password." }, { status: 401 });
   }
 
-  await run([["DEL", keys.loginFails]]);
-  (await cookies()).set(ADMIN_COOKIE, sessionValue(), {
+  await run([["DEL", failKey]]);
+  (await cookies()).set(ADMIN_COOKIE, sessionValue(user), {
     httpOnly: true,
     secure: process.env.NODE_ENV === "production",
     sameSite: "strict",

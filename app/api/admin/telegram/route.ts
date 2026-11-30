@@ -1,9 +1,9 @@
-import { isAdmin } from "@/lib/analytics/auth";
+import { isSuperAdmin } from "@/lib/analytics/auth";
 import { keys, run, sameOrigin } from "@/lib/analytics/store";
 import { TelegramError, latestChatId, sendTelegram, telegramReady } from "@/lib/analytics/telegram";
 
 export async function POST(req: Request) {
-  if (!sameOrigin(req) || !(await isAdmin())) {
+  if (!sameOrigin(req) || !(await isSuperAdmin())) {
     return Response.json({ error: "Sign in again." }, { status: 401 });
   }
   if (!telegramReady()) {

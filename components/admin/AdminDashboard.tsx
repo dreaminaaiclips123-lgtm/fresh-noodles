@@ -206,7 +206,7 @@ function ResetPanel({ onReset }: { onReset: () => void }) {
   );
 }
 
-export default function AdminDashboard() {
+export default function AdminDashboard({ name, isSuper }: { name: string; isSuper: boolean }) {
   const { t } = useAdminStrings();
   const [stats, setStats] = useState<Stats | null>(null);
   const [week, setWeek] = useState("");
@@ -304,6 +304,7 @@ export default function AdminDashboard() {
       <header className="flex items-center justify-between gap-4">
         <p className="font-display text-2xl tracking-wide text-accent">{t.dashboardTitle}</p>
         <div className="flex shrink-0 items-center gap-4">
+          <span className="text-sm text-muted">{name}</span>
           <LanguageButton />
           <button type="button" onClick={signOut} className="sweep-link text-sm font-semibold text-muted">
             {t.signOut}
@@ -436,11 +437,16 @@ export default function AdminDashboard() {
             </div>
           </section>
 
-          <div className="mt-14">
-            <TelegramPanel telegram={stats.telegram} onLinked={load} />
-          </div>
-
-          <ResetPanel onReset={load} />
+          {isSuper ? (
+            <>
+              <div className="mt-14">
+                <TelegramPanel telegram={stats.telegram} onLinked={load} />
+              </div>
+              <ResetPanel onReset={load} />
+            </>
+          ) : (
+            <div className="pb-10" />
+          )}
         </>
       )}
     </div>

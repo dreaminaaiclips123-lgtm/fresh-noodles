@@ -1,10 +1,11 @@
-import { isAdmin } from "@/lib/analytics/auth";
+import { isSuperAdmin } from "@/lib/analytics/auth";
 import { keys, run, sameOrigin } from "@/lib/analytics/store";
 
-const KEEP = new Set<string>([keys.telegramChat, keys.loginFails]);
+const KEEP = new Set<string>([keys.telegramChat]);
+const isLoginLock = (key: string) => key.startsWith(keys.loginFails(""));
 
 export async function POST(req: Request) {
-  if (!sameOrigin(req) || !(await isAdmin())) {
+  if (!sameOrigin(req) || !(await isSuperAdmin())) {
     return Response.json({ error: "Sign in again." }, { status: 401 });
   }
   const body = await req.json().catch(() => null);
@@ -17,7 +18,7 @@ export async function POST(req: Request) {
       const [page] = await run([["SCAN", cursor, "MATCH", "fn:*", "COUNT", 500]]);
       const [next, found] = page as [string, string[]];
       cursor = String(next);
-      const stats = found.filter((key) => !KEEP.has(key));
+      const stats = found.filter((key) => !KEEP.has(key) && !isLoginLock(key));
       if (stats.length) await run([["DEL", ...stats]]);
     } while (cursor !== "0");
     return Response.json({ ok: true });

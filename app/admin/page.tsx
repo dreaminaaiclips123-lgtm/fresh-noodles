@@ -5,7 +5,7 @@ import AdminDashboard from "@/components/admin/AdminDashboard";
 import AdminFrame from "@/components/admin/AdminFrame";
 import AdminLogin from "@/components/admin/AdminLogin";
 import { ADMIN_LANG_COOKIE, parseAdminLang } from "@/lib/admin-i18n";
-import { isAdmin } from "@/lib/analytics/auth";
+import { currentAdmin } from "@/lib/analytics/auth";
 
 const cairo = Cairo({
   variable: "--font-arabic",
@@ -20,9 +20,10 @@ export const metadata: Metadata = {
 
 export default async function AdminPage() {
   const lang = parseAdminLang((await cookies()).get(ADMIN_LANG_COOKIE)?.value);
+  const admin = await currentAdmin();
   return (
     <AdminFrame initialLang={lang} fontClass={cairo.variable}>
-      {(await isAdmin()) ? <AdminDashboard /> : <AdminLogin />}
+      {admin ? <AdminDashboard name={admin.name} isSuper={admin.role === "superadmin"} /> : <AdminLogin />}
     </AdminFrame>
   );
 }

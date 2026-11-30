@@ -6,7 +6,7 @@
       "runtimeExecutable": "npm",
       "runtimeArgs": ["run", "dev"],
       "port": 3000,
-      "cwd": "/Users/toumy/fresh-noodles"
+      "cwd": "/Users/toumy/Desktop/CLAUDE WORK/fresh-noodles"
     }
   ]
 }
