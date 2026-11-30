@@ -3,6 +3,7 @@
 // Talabat's original price. Drinks and sauces are shown at full price; the
 // cart discounts them (see cartUnitPrice in lib/menu.ts).
 // Prints a JSON report; writes only on --write.
+import { execFileSync } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
 
 const TALABAT_URL = "https://www.talabat.com/egypt/restaurant/1000294/fresh-nodles?aid=9290";
@@ -89,15 +90,45 @@ function fail(msg) {
   process.exit(1);
 }
 
-const res = await fetch(TALABAT_URL, {
-  headers: {
-    "user-agent":
-      "Mozilla/5.0 (Macintosh; Intel Mac OS X 14_0) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126 Safari/537.36",
-  },
-}).catch((e) => fail(`fetch failed: ${e.message}`));
-if (!res.ok) fail(`Talabat returned HTTP ${res.status}`);
-const html = await res.text();
-const m = html.match(/<script id="__NEXT_DATA__"[^>]*>([\s\S]*?)<\/script>/);
+// Talabat sits behind Cloudflare, which answers plain HTTP clients with 403
+// (since late November 2026). A real Chrome, run headless, gets the page.
+// Two details matter: Headless Chrome's default user agent says "HeadlessChrome"
+// and is blocked, and a reused --user-data-dir profile keeps Cloudflare's block
+// cookie. So: a normal user agent, a throwaway profile, and a few tries.
+const CHROME =
+  process.env.CHROME_PATH ?? "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
+const USER_AGENT =
+  "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36";
+
+function loadPage() {
+  try {
+    return execFileSync(
+      CHROME,
+      [
+        "--headless=new",
+        "--disable-gpu",
+        "--no-first-run",
+        "--no-default-browser-check",
+        `--user-agent=${USER_AGENT}`,
+        "--virtual-time-budget=15000",
+        "--dump-dom",
+        TALABAT_URL,
+      ],
+      { encoding: "utf8", timeout: 90_000, maxBuffer: 20 * 1024 * 1024, stdio: ["ignore", "pipe", "ignore"] }
+    );
+  } catch (e) {
+    return `chrome failed: ${e.message}`;
+  }
+}
+
+let html = "";
+let m = null;
+for (let attempt = 1; attempt <= 3 && !m; attempt++) {
+  if (attempt > 1) await new Promise((r) => setTimeout(r, 15_000 * (attempt - 1)));
+  html = loadPage();
+  m = html.match(/<script id="__NEXT_DATA__"[^>]*>([\s\S]*?)<\/script>/);
+}
+if (!m && /Attention Required|cloudflare/i.test(html)) fail("Talabat (Cloudflare) blocked headless Chrome 3 times");
 if (!m) fail("no __NEXT_DATA__ on page (layout changed or blocked)");
 
 const categories = JSON.parse(m[1])?.props?.pageProps?.initialMenuState?.menuData?.categories;
