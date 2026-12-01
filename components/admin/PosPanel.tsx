@@ -219,6 +219,21 @@ export default function PosPanel({ isSuper }: { isSuper: boolean }) {
         <Stat label={t.posVat} value={n(c.vat)} />
         <Stat label={t.posService} value={n(c.service)} />
         <Stat label={t.posCancelled} value={n(c.cancelled)} sub={c.cancelled ? <span className="text-xs text-muted">{money(c.cancelledValue, t)}</span> : null} />
+        {c.unpaid > 0 && <Stat label={t.posUnpaid} value={n(c.unpaid)} />}
+      </div>
+
+      <div className="mt-3 rounded-2xl border border-line p-4">
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <h3 className="font-display text-2xl tracking-wide text-ink">{t.posTalabatSeparate}</h3>
+          <span className="text-xs text-muted">{t.posTalabatNote}</span>
+        </div>
+        <div className="mt-2 flex flex-wrap items-baseline justify-between gap-3">
+          <span className="text-sm text-muted">{t.orders}: <span className="font-semibold text-ink">{n(c.talabatOrders)}</span></span>
+          <span className="font-display text-4xl leading-none tabular-nums text-ink">
+            {n(c.talabatSales)} <span className="font-sans text-sm font-bold text-muted">{t.currency}</span>
+          </span>
+        </div>
+        <div className="mt-1 text-end"><Change now={c.talabatSales} before={p.talabatSales} /></div>
       </div>
 
       <div className="mt-4 grid gap-4">
@@ -305,6 +320,7 @@ export default function PosPanel({ isSuper }: { isSuper: boolean }) {
                     #{o.ticket} · {typeLabel[o.type]} · {time(o.createdAt, t)}
                     {o.staff && ` · ${o.staff}`}
                     {o.status === "cancelled" && ` · ${t.posCancelled}`}
+                    {o.status !== "cancelled" && o.type !== "talabat" && !o.payment && ` · ${t.posUnpaid}`}
                   </span>
                   <span className="font-semibold tabular-nums text-ink">{money(o.total, t)}</span>
                 </div>

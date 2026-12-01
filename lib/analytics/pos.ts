@@ -56,7 +56,8 @@ export type PosOrder = {
   ticket: number;
   type: (typeof TYPES)[number];
   status: (typeof STATUSES)[number];
-  payment: (typeof PAYMENTS)[number];
+  /** Null until paid at checkout; Talabat orders are paid through Talabat. */
+  payment: (typeof PAYMENTS)[number] | null;
   total: number;
   deliveryFee: number;
   vat: number;
@@ -101,11 +102,12 @@ export function parsePosPayload(raw: unknown): { orders: PosOrder[]; shifts: Pos
     const id = typeof o?.id === "string" && UUID.test(o.id) ? o.id : null;
     const type = oneOf(TYPES, o?.type);
     const status = oneOf(STATUSES, o?.status);
-    const payment = oneOf(PAYMENTS, o?.payment);
+    const payment = o?.payment === null || o?.payment === undefined ? null : oneOf(PAYMENTS, o.payment);
     const total = money(o?.total);
     const createdAt = time(o?.createdAt);
     const ticket = Number.isInteger(o?.ticket) ? (o.ticket as number) : null;
-    if (!id || !type || !status || !payment || total === null || createdAt === null || ticket === null) continue;
+    if (o?.payment != null && !payment) continue; // a payment value we don't know
+    if (!id || !type || !status || total === null || createdAt === null || ticket === null) continue;
     const items = Array.isArray(o.items)
       ? (o.items as Record<string, unknown>[]).slice(0, 60).flatMap((i) => {
           const name = text(i?.name, 120);
@@ -193,6 +195,9 @@ export type DaySummary = {
   card: number;
   cancelled: number;
   cancelledValue: number;
+  unpaid: number;
+  talabatOrders: number;
+  talabatSales: number;
   byHour: number[];
   byType: Record<string, { count: number; total: number }>;
   items: Record<string, { qty: number; revenue: number }>;
@@ -201,16 +206,27 @@ export type DaySummary = {
 
 const emptyDay = (): DaySummary => ({
   sales: 0, orders: 0, vat: 0, service: 0, cash: 0, card: 0, cancelled: 0, cancelledValue: 0,
+  unpaid: 0, talabatOrders: 0, talabatSales: 0,
   byHour: Array(24).fill(0), byType: {}, items: {}, staff: {},
 });
 
 const cairoHour = (at: number) =>
   Number(new Intl.DateTimeFormat("en-GB", { timeZone: "Africa/Cairo", hour: "2-digit", hourCycle: "h23" }).format(at)) % 24;
 
-/** Sums one day's orders. Cancelled orders count only as cancelled. */
+/**
+ * Sums one day's orders. Cancelled orders count only as cancelled. Talabat is
+ * settled by Talabat, so it has its own count and total and stays out of the rest.
+ */
 export function summarize(list: PosOrder[]): DaySummary {
   const d = emptyDay();
   for (const o of list) {
+    if (o.type === "talabat") {
+      if (o.status !== "cancelled") {
+        d.talabatOrders++;
+        d.talabatSales += o.total;
+      }
+      continue;
+    }
     if (o.status === "cancelled") {
       d.cancelled++;
       d.cancelledValue += o.total;
@@ -220,7 +236,8 @@ export function summarize(list: PosOrder[]): DaySummary {
     d.sales += o.total;
     d.vat += o.vat ?? 0;
     d.service += o.service ?? 0;
-    d[o.payment] += o.total;
+    if (o.payment) d[o.payment] += o.total;
+    else d.unpaid++;
     d.byHour[cairoHour(o.createdAt)] += o.total;
     (d.byType[o.type] ??= { count: 0, total: 0 }).count++;
     d.byType[o.type].total += o.total;
@@ -264,7 +281,8 @@ export async function refreshDays(days: string[]) {
 function combine(list: DaySummary[]): DaySummary {
   const t = emptyDay();
   for (const d of list) {
-    for (const k of ["sales", "orders", "vat", "service", "cash", "card", "cancelled", "cancelledValue"] as const) t[k] += d[k];
+    for (const k of ["sales", "orders", "vat", "service", "cash", "card", "cancelled", "cancelledValue", "unpaid", "talabatOrders", "talabatSales"] as const)
+      t[k] += d[k] ?? 0;
     d.byHour.forEach((v, h) => (t.byHour[h] += v));
     for (const [k, v] of Object.entries(d.byType)) {
       const x = (t.byType[k] ??= { count: 0, total: 0 });
@@ -298,6 +316,9 @@ const totals = (d: DaySummary) => ({
   card: d.card,
   cancelled: d.cancelled,
   cancelledValue: d.cancelledValue,
+  unpaid: d.unpaid ?? 0,
+  talabatOrders: d.talabatOrders ?? 0,
+  talabatSales: d.talabatSales ?? 0,
 });
 
 /** What the admin's Restaurant section shows, for today, 7 or 30 days. */
