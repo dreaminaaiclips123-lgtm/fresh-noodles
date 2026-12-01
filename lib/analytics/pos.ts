@@ -15,7 +15,40 @@ export const posKeys = {
   lastSync: "fn:pos:last",
   pc: "fn:pos:pc",
   updateCommand: "fn:pos:cmd:update",
+  updateProgress: "fn:pos:update:progress",
 };
+
+/** Where the shop PC is in an update, as its supervisor reports it. */
+export const UPDATE_STAGES = ["download", "install", "start", "done", "failed", "current"] as const;
+export type UpdateProgress = {
+  stage: (typeof UPDATE_STAGES)[number];
+  from: string | null;
+  to: string | null;
+  startedAt: number;
+  at: number;
+  error?: string;
+};
+
+export function parseUpdateProgress(raw: unknown, now = Date.now()): UpdateProgress | null {
+  const p = raw as Record<string, unknown> | null | undefined;
+  if (!p || typeof p !== "object") return null;
+  const stage = UPDATE_STAGES.find((s) => s === p.stage);
+  const startedAt = Number(p.startedAt);
+  if (!stage || !Number.isFinite(startedAt) || startedAt <= 0) return null;
+  const error = text(p.error, 200);
+  return {
+    stage,
+    from: text(p.from, 40),
+    to: text(p.to, 40),
+    startedAt: Math.min(startedAt, now),
+    at: now,
+    ...(error ? { error } : {}),
+  };
+}
+
+export async function storeUpdateProgress(progress: UpdateProgress) {
+  await run([["SET", posKeys.updateProgress, JSON.stringify(progress), "EX", 86_400]]);
+}
 
 export type PcInfo = {
   version: string | null;
@@ -179,7 +212,7 @@ export async function storePosPayload(payload: { orders: PosOrder[]; shifts: Pos
 
 /** The superadmin's "Update shop PC now": the PC picks it up on its next check-in (within 5 minutes). */
 export async function requestPcUpdate(now = Date.now()) {
-  await run([["SET", posKeys.updateCommand, String(now), "EX", 86_400]]);
+  await run([["SET", posKeys.updateCommand, String(now), "EX", 86_400], ["DEL", posKeys.updateProgress]]);
 }
 
 // ---------- daily summaries ----------
@@ -328,13 +361,14 @@ export async function readPosStats(period: Period = "today", now = Date.now()) {
   const span = Math.max(days * 2, 14);
   const dayList = Array.from({ length: span }, (_, i) => addDays(today, -i)); // newest first
 
-  const [aggs, recentIds, shiftIds, lastSyncRaw, pcRaw, updateRaw] = await run([
+  const [aggs, recentIds, shiftIds, lastSyncRaw, pcRaw, updateRaw, progressRaw] = await run([
     ["MGET", ...dayList.map(posKeys.agg)],
     ["ZREVRANGE", posKeys.day(today), 0, 14],
     ["ZREVRANGE", posKeys.shifts, 0, 9],
     ["GET", posKeys.lastSync],
     ["GET", posKeys.pc],
     ["GET", posKeys.updateCommand],
+    ["GET", posKeys.updateProgress],
   ]);
   const byDayMap = new Map<string, DaySummary>();
   ((aggs as unknown[]) ?? []).forEach((v, i) => byDayMap.set(dayList[i], parse<DaySummary>(v) ?? emptyDay()));
@@ -355,6 +389,7 @@ export async function readPosStats(period: Period = "today", now = Date.now()) {
     lastSync: Number(lastSyncRaw) || null,
     pc: parse<PcInfo>(pcRaw),
     updateRequestedAt: Number(updateRaw) || null,
+    updateProgress: parse<UpdateProgress>(progressRaw),
     current: totals(current),
     previous: totals(previous),
     byDay: dayList

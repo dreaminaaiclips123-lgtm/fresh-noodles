@@ -21,7 +21,70 @@ function ago(at: number, now: number, t: AdminStrings) {
   return time(at, t);
 }
 
-function ShopPc({ stats, isSuper, onRequested }: { stats: PosStats; isSuper: boolean; onRequested: () => void }) {
+/** Rough seconds each update stage takes on the shop PC (slow shop internet). */
+const STAGE_SECONDS = { wait: 300, download: 360, install: 30, start: 90 } as const;
+const STAGE_ORDER = ["wait", "download", "install", "start"] as const;
+type ActiveStage = (typeof STAGE_ORDER)[number];
+
+/** Where an update is, or null when nothing is happening. */
+export function updateState(stats: Pick<PosStats, "updateRequestedAt" | "updateProgress">, now: number) {
+  const p = stats.updateProgress;
+  let stage: ActiveStage | null = null;
+  let since = 0;
+  if (stats.updateRequestedAt) {
+    stage = "wait";
+    since = stats.updateRequestedAt;
+  } else if (p && (p.stage === "download" || p.stage === "install" || p.stage === "start")) {
+    stage = p.stage;
+    since = p.at;
+  }
+  if (p && (p.stage === "done" || p.stage === "failed" || p.stage === "current") && !stats.updateRequestedAt) {
+    return { active: false as const, finished: p };
+  }
+  if (!stage) return null;
+  const index = STAGE_ORDER.indexOf(stage);
+  const total = STAGE_ORDER.reduce((sum, s) => sum + STAGE_SECONDS[s], 0);
+  const before = STAGE_ORDER.slice(0, index).reduce((sum, s) => sum + STAGE_SECONDS[s], 0);
+  const inStage = Math.min(Math.max(0, (now - since) / 1000), STAGE_SECONDS[stage] * 0.95);
+  const done = before + inStage;
+  const minutesLeft = Math.max(1, Math.ceil((total - done) / 60));
+  return { active: true as const, stage, step: index + 1, steps: STAGE_ORDER.length, percent: Math.round((done / total) * 100), minutesLeft };
+}
+
+function UpdateProgressBar({ stats, now }: { stats: PosStats; now: number }) {
+  const { t } = useAdminStrings();
+  const state = updateState(stats, now);
+  if (!state) return null;
+  if (!state.active) {
+    const p = state.finished;
+    if (now - p.at > 30 * 60_000) return null;
+    const label = p.stage === "done" ? `${t.posProgressDone} ${p.to ?? ""}` : p.stage === "current" ? t.posUpToDate : `${t.posUpdateProblem}: ${p.error ?? ""}`;
+    return <p className={p.stage === "failed" ? "mt-2 font-semibold text-gold" : "mt-2 font-semibold text-ink"}>{label}</p>;
+  }
+  const labels: Record<ActiveStage, string> = {
+    wait: t.posProgressWait,
+    download: t.posProgressDownload,
+    install: t.posProgressInstall,
+    start: t.posProgressStart,
+  };
+  return (
+    <div className="mt-3 w-full" role="status">
+      <div className="flex items-baseline justify-between gap-3">
+        <p className="font-semibold text-ink">
+          {state.step}/{state.steps} · {labels[state.stage]}
+        </p>
+        <p className="tabular-nums text-muted">
+          {t.posProgressAbout} {state.minutesLeft} {t.posProgressMinLeft}
+        </p>
+      </div>
+      <div className="mt-2 h-2 overflow-hidden rounded-full bg-line" aria-hidden>
+        <div className="h-full rounded-full bg-gold transition-[width] duration-700 ease-out" style={{ width: `${state.percent}%` }} />
+      </div>
+    </div>
+  );
+}
+
+function ShopPc({ stats, now, isSuper, onRequested }: { stats: PosStats; now: number; isSuper: boolean; onRequested: () => void }) {
   const { t } = useAdminStrings();
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
@@ -55,19 +118,19 @@ function ShopPc({ stats, isSuper, onRequested }: { stats: PosStats; isSuper: boo
               : `${t.posUpdateProblem}: ${update.error ?? ""}`}
           </p>
         )}
-        {stats.updateRequestedAt && <p className="text-muted">{t.posUpdateWaiting}</p>}
-        {message && <p role="status" className="font-semibold text-gold">{message}</p>}
+        {message && !stats.updateRequestedAt && <p role="status" className="font-semibold text-gold">{message}</p>}
       </div>
       {isSuper && (
         <button
           type="button"
           onClick={requestUpdate}
-          disabled={busy || Boolean(stats.updateRequestedAt)}
+          disabled={busy || Boolean(updateState(stats, now)?.active)}
           className="pressable min-h-11 rounded-full border border-line px-5 font-bold text-ink hover:border-gold disabled:opacity-50"
         >
           {t.posUpdateNow}
         </button>
       )}
+      <UpdateProgressBar stats={stats} now={now} />
     </div>
   );
 }
@@ -148,14 +211,15 @@ export default function PosPanel({ isSuper }: { isSuper: boolean }) {
     }
   }, [period]);
 
+  const updating = Boolean(stats && updateState(stats, now)?.active);
   useEffect(() => {
     const first = setTimeout(load, 0);
-    const timer = setInterval(() => document.visibilityState === "visible" && load(), REFRESH_MS);
+    const timer = setInterval(() => document.visibilityState === "visible" && load(), updating ? 5_000 : REFRESH_MS);
     return () => {
       clearTimeout(first);
       clearInterval(timer);
     };
-  }, [load]);
+  }, [load, updating]);
 
   if (!stats) {
     return (
@@ -186,7 +250,7 @@ export default function PosPanel({ isSuper }: { isSuper: boolean }) {
         </p>
       </div>
 
-      <ShopPc stats={stats} isSuper={isSuper} onRequested={load} />
+      <ShopPc stats={stats} now={now} isSuper={isSuper} onRequested={load} />
 
       <div className="mt-6 grid grid-cols-3 gap-1 rounded-xl border border-line p-1" role="tablist">
         {(["today", "week", "month"] as const).map((x) => (
