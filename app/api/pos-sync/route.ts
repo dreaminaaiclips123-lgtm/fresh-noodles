@@ -27,8 +27,8 @@ export async function POST(req: Request) {
   const payload = parsePosPayload(raw);
   if (!payload) return Response.json({ error: "Bad data." }, { status: 400 });
   try {
-    await storePosPayload(payload);
-    return Response.json({ ok: true, orders: payload.orders.length, shifts: payload.shifts.length });
+    const commands = await storePosPayload(payload);
+    return Response.json({ ok: true, orders: payload.orders.length, shifts: payload.shifts.length, commands });
   } catch (err) {
     console.error("POS sync store failed:", err instanceof Error ? err.message : "unknown");
     return Response.json({ error: "Store unavailable." }, { status: 502 });

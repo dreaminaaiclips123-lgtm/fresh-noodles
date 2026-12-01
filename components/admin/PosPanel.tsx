@@ -30,8 +30,59 @@ function Figure({ label, value, big }: { label: string; value: string; big?: boo
   );
 }
 
+function ShopPc({ stats, isSuper, onRequested }: { stats: PosStats; isSuper: boolean; onRequested: () => void }) {
+  const { t } = useAdminStrings();
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState("");
+  const update = stats.pc?.update;
+
+  const requestUpdate = async () => {
+    setBusy(true);
+    setMessage("");
+    try {
+      const res = await fetch("/api/admin/pos/update", { method: "POST" });
+      setMessage(res.ok ? t.posUpdateRequested : t.posUpdateFailed);
+      if (res.ok) onRequested();
+    } catch {
+      setMessage(t.connectionError);
+    }
+    setBusy(false);
+  };
+
+  return (
+    <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line px-4 py-3 text-sm">
+      <div className="min-w-0">
+        <p className="text-ink">
+          {t.posShopPc}: <span className="font-semibold tabular-nums">{stats.pc?.version ?? "–"}</span>
+        </p>
+        {update && (
+          <p className={update.ok ? "text-muted" : "font-semibold text-gold"}>
+            {update.ok
+              ? update.note
+                ? t.posUpToDate
+                : `${t.posUpdatedTo} ${update.to}`
+              : `${t.posUpdateProblem}: ${update.error ?? ""}`}
+          </p>
+        )}
+        {stats.updateRequestedAt && <p className="text-muted">{t.posUpdateWaiting}</p>}
+        {message && <p role="status" className="font-semibold text-gold">{message}</p>}
+      </div>
+      {isSuper && (
+        <button
+          type="button"
+          onClick={requestUpdate}
+          disabled={busy || Boolean(stats.updateRequestedAt)}
+          className="pressable min-h-11 rounded-full border border-line px-5 font-bold text-ink hover:border-gold disabled:opacity-50"
+        >
+          {t.posUpdateNow}
+        </button>
+      )}
+    </div>
+  );
+}
+
 /** The restaurant's own sales, pushed by the POS on the branch PC. */
-export default function PosPanel() {
+export default function PosPanel({ isSuper }: { isSuper: boolean }) {
   const { t } = useAdminStrings();
   const [stats, setStats] = useState<PosStats | null>(null);
   const [failed, setFailed] = useState(false);
@@ -80,6 +131,8 @@ export default function PosPanel() {
           {stale && stats.lastSync ? ` · ${t.posStale}` : ""}
         </p>
       </div>
+
+      <ShopPc stats={stats} isSuper={isSuper} onRequested={load} />
 
       <div className="mt-6 grid gap-10 sm:grid-cols-2">
         <section>

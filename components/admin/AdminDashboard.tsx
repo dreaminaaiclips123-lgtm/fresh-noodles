@@ -313,7 +313,7 @@ export default function AdminDashboard({ name, isSuper }: { name: string; isSupe
         </div>
       </header>
 
-      <PosPanel />
+      <PosPanel isSuper={isSuper} />
 
       <h2 className="mt-12 font-display text-3xl tracking-wide text-accent">{t.websiteTitle}</h2>
 

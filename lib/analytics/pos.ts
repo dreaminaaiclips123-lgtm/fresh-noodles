@@ -12,7 +12,36 @@ export const posKeys = {
   shift: (id: string) => `fn:pos:s:${id}`,
   shifts: "fn:pos:shifts",
   lastSync: "fn:pos:last",
+  pc: "fn:pos:pc",
+  updateCommand: "fn:pos:cmd:update",
 };
+
+export type PcInfo = {
+  version: string | null;
+  builtAt: string | null;
+  update: { ok: boolean; from: string | null; to: string | null; at: string; error?: string; note?: string } | null;
+};
+
+function parsePc(raw: unknown): PcInfo | null {
+  const p = raw as Record<string, unknown> | undefined;
+  if (!p || typeof p !== "object") return null;
+  const u = p.update as Record<string, unknown> | null | undefined;
+  return {
+    version: text(p.version, 40),
+    builtAt: text(p.builtAt, 40),
+    update:
+      u && typeof u === "object" && typeof u.ok === "boolean"
+        ? {
+            ok: u.ok,
+            from: text(u.from, 40),
+            to: text(u.to, 40),
+            at: text(u.at, 40) ?? "",
+            ...(u.error ? { error: text(u.error, 200) ?? undefined } : {}),
+            ...(u.note ? { note: text(u.note, 80) ?? undefined } : {}),
+          }
+        : null,
+  };
+}
 
 /** The admin "Reset stats" button clears website stats only, never restaurant sales. */
 export const isPosKey = (key: string) => key.startsWith("fn:pos:");
@@ -58,8 +87,8 @@ const time = (s: unknown) => {
 const oneOf = <T extends string>(list: readonly T[], v: unknown) => (list.includes(v as T) ? (v as T) : null);
 
 /** Checks everything the PC sends; anything malformed is dropped, not stored. */
-export function parsePosPayload(raw: unknown): { orders: PosOrder[]; shifts: PosShift[] } | null {
-  const data = raw as { orders?: unknown; shifts?: unknown };
+export function parsePosPayload(raw: unknown): { orders: PosOrder[]; shifts: PosShift[]; pc: PcInfo | null } | null {
+  const data = raw as { orders?: unknown; shifts?: unknown; pc?: unknown };
   if (!data || !Array.isArray(data.orders) || !Array.isArray(data.shifts)) return null;
   if (data.orders.length > 500 || data.shifts.length > 100) return null;
 
@@ -104,10 +133,11 @@ export function parsePosPayload(raw: unknown): { orders: PosOrder[]; shifts: Pos
       orderCount: maybeMoney(s.orderCount),
     });
   }
-  return { orders, shifts };
+  return { orders, shifts, pc: parsePc(data.pc) };
 }
 
-export async function storePosPayload(payload: { orders: PosOrder[]; shifts: PosShift[] }, now = Date.now()) {
+/** Stores a batch and returns any command waiting for the PC (delivered once). */
+export async function storePosPayload(payload: { orders: PosOrder[]; shifts: PosShift[]; pc?: PcInfo | null }, now = Date.now()) {
   const commands: (string | number)[][] = [];
   for (const o of payload.orders) {
     const day = posKeys.day(cairoDay(o.createdAt));
@@ -120,7 +150,16 @@ export async function storePosPayload(payload: { orders: PosOrder[]; shifts: Pos
   }
   if (payload.shifts.length) commands.push(["ZREMRANGEBYRANK", posKeys.shifts, 0, -(SHIFTS_KEPT + 1)]);
   commands.push(["SET", posKeys.lastSync, String(now)]);
-  await run(commands);
+  if (payload.pc) commands.push(["SET", posKeys.pc, JSON.stringify(payload.pc)]);
+  commands.push(["GET", posKeys.updateCommand], ["DEL", posKeys.updateCommand]);
+  const results = await run(commands);
+  const update = results[results.length - 2];
+  return update ? { update: true } : {};
+}
+
+/** The superadmin's "Update shop PC now": the PC picks it up on its next check-in (within 5 minutes). */
+export async function requestPcUpdate(now = Date.now()) {
+  await run([["SET", posKeys.updateCommand, String(now), "EX", 86_400]]);
 }
 
 type Totals = { orders: number; sales: number; cash: number; card: number; cancelled: number };
@@ -159,10 +198,12 @@ const parse = <T>(v: unknown): T | null => {
 export async function readPosStats(now = Date.now()) {
   const today = cairoDay(now);
   const days = Array.from({ length: 7 }, (_, i) => addDays(today, -i));
-  const lists = await run([...days.map((d) => ["ZRANGE", posKeys.day(d), 0, -1]), ["ZREVRANGE", posKeys.shifts, 0, 9], ["GET", posKeys.lastSync]]);
+  const lists = await run([...days.map((d) => ["ZRANGE", posKeys.day(d), 0, -1]), ["ZREVRANGE", posKeys.shifts, 0, 9], ["GET", posKeys.lastSync], ["GET", posKeys.pc], ["GET", posKeys.updateCommand]]);
   const idsByDay = lists.slice(0, days.length).map((l) => (Array.isArray(l) ? (l as string[]) : []));
   const shiftIds = Array.isArray(lists[days.length]) ? (lists[days.length] as string[]) : [];
   const lastSync = Number(lists[days.length + 1]) || null;
+  const pc = parse<PcInfo>(lists[days.length + 2]);
+  const updateRequestedAt = Number(lists[days.length + 3]) || null;
 
   const allIds = idsByDay.flat();
   const [orderValues, shiftValues] = await Promise.all([
@@ -184,6 +225,8 @@ export async function readPosStats(now = Date.now()) {
 
   return {
     lastSync,
+    pc,
+    updateRequestedAt,
     today: { ...todayStats.totals, byType: todayStats.byType, top: todayStats.top },
     days: perDay.map(({ day, list }) => ({ day, ...addUp(list).totals })),
     week: addUp(perDay.flatMap((d) => d.list)).totals,
