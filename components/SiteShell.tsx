@@ -4,7 +4,7 @@ import { usePathname } from "next/navigation";
 import { Analytics } from "@vercel/analytics/next";
 import SiteTracker from "./SiteTracker";
 
-/** The admin page is its own screen, without the customer nav and cart. */
+/** The admin page and POS preview are their own screens, without the customer nav and cart. */
 export default function SiteShell({
   top,
   bottom,
@@ -14,7 +14,8 @@ export default function SiteShell({
   bottom: React.ReactNode;
   children: React.ReactNode;
 }) {
-  const isAdmin = usePathname().startsWith("/admin");
+  const pathname = usePathname();
+  const isAdmin = pathname.startsWith("/admin") || pathname.startsWith("/pos-preview");
   return (
     <>
       <SiteTracker />
