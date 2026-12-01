@@ -21,15 +21,6 @@ function ago(at: number, now: number, t: AdminStrings) {
   return time(at, t);
 }
 
-function Figure({ label, value, big }: { label: string; value: string; big?: boolean }) {
-  return (
-    <div className="flex items-baseline justify-between gap-4 border-b border-line py-3">
-      <dt className="text-sm text-muted">{label}</dt>
-      <dd className={`tabular-nums text-ink ${big ? "font-display text-3xl tracking-wide" : "text-lg font-semibold"}`}>{value}</dd>
-    </div>
-  );
-}
-
 function ShopPc({ stats, isSuper, onRequested }: { stats: PosStats; isSuper: boolean; onRequested: () => void }) {
   const { t } = useAdminStrings();
   const [busy, setBusy] = useState(false);
@@ -81,16 +72,72 @@ function ShopPc({ stats, isSuper, onRequested }: { stats: PosStats; isSuper: boo
   );
 }
 
+type Period = PosStats["period"];
+
+function Change({ now, before }: { now: number; before: number }) {
+  const { t } = useAdminStrings();
+  if (!before) return null;
+  const pct = Math.round(((now - before) / before) * 100);
+  return (
+    <span className={`text-xs font-bold ${pct >= 0 ? "text-ink" : "text-gold"}`}>
+      {pct >= 0 ? "▲" : "▼"} {Math.abs(pct)}% <span className="font-normal text-muted">{t.posVsBefore}</span>
+    </span>
+  );
+}
+
+function Stat({ label, value, sub }: { label: string; value: string; sub?: React.ReactNode }) {
+  return (
+    <div className="rounded-2xl border border-line p-4">
+      <p className="text-xs font-semibold text-muted">{label}</p>
+      <p className="mt-1 font-display text-3xl leading-none tracking-wide tabular-nums text-ink">{value}</p>
+      {sub && <div className="mt-1.5">{sub}</div>}
+    </div>
+  );
+}
+
+function Bars({ values, labels, highlight }: { values: number[]; labels: (string | null)[]; highlight?: number }) {
+  const max = Math.max(1, ...values);
+  return (
+    <div>
+      <div className="flex h-32 items-end gap-[3px]">
+        {values.map((v, i) => (
+          <div
+            key={i}
+            title={v.toLocaleString("en-US")}
+            className={`min-w-0 flex-1 rounded-t-sm ${i === highlight ? "bg-gold" : v ? "bg-accent" : "bg-line"}`}
+            style={{ height: `${Math.max(v ? 6 : 2, (v / max) * 100)}%` }}
+          />
+        ))}
+      </div>
+      <div dir="ltr" className="mt-1.5 flex gap-[3px] text-[10px] text-muted">
+        {labels.map((l, i) => (
+          <span key={i} className="min-w-0 flex-1 text-center">{l ?? ""}</span>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function Block({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <section className="rounded-2xl border border-line p-4 sm:p-5">
+      <h3 className="font-display text-2xl tracking-wide text-ink">{title}</h3>
+      <div className="mt-3">{children}</div>
+    </section>
+  );
+}
+
 /** The restaurant's own sales, pushed by the POS on the branch PC. */
 export default function PosPanel({ isSuper }: { isSuper: boolean }) {
   const { t } = useAdminStrings();
   const [stats, setStats] = useState<PosStats | null>(null);
   const [failed, setFailed] = useState(false);
   const [now, setNow] = useState(0);
+  const [period, setPeriod] = useState<Period>("today");
 
   const load = useCallback(async () => {
     try {
-      const res = await fetch("/api/admin/pos");
+      const res = await fetch(`/api/admin/pos?period=${period}`);
       if (res.status === 401) return window.location.reload();
       if (!res.ok) throw new Error();
       setStats(await res.json());
@@ -99,7 +146,7 @@ export default function PosPanel({ isSuper }: { isSuper: boolean }) {
     } catch {
       setFailed(true);
     }
-  }, []);
+  }, [period]);
 
   useEffect(() => {
     const first = setTimeout(load, 0);
@@ -121,6 +168,13 @@ export default function PosPanel({ isSuper }: { isSuper: boolean }) {
 
   const stale = !stats.lastSync || now - stats.lastSync > STALE_AFTER_MS;
   const typeLabel: Record<string, string> = { walk_in: t.posWalkIn, dine_in: t.posDineIn, delivery: t.posDelivery, talabat: t.posTalabat };
+  const c = stats.current;
+  const p = stats.previous;
+  const typeTotal = stats.byType.reduce((n, x) => n + x.sales, 0) || 1;
+  const busiest = stats.byHour.reduce((best, v, h) => (v > stats.byHour[best] ? h : best), 0);
+  const hourLabel = (h: number) => `${h % 12 || 12}${h < 12 ? "a" : "p"}`;
+  const dayNumber = (day: string) => String(Number(day.slice(8)));
+  const n = (v: number) => v.toLocaleString("en-US");
 
   return (
     <section className="mt-10 border-b border-line pb-12">
@@ -134,78 +188,132 @@ export default function PosPanel({ isSuper }: { isSuper: boolean }) {
 
       <ShopPc stats={stats} isSuper={isSuper} onRequested={load} />
 
-      <div className="mt-6 grid gap-10 sm:grid-cols-2">
-        <section>
-          <h3 className="font-display text-2xl tracking-wide text-ink">{t.today}</h3>
-          <dl className="mt-3 border-t border-line">
-            <Figure label={t.posSales} value={money(stats.today.sales, t)} big />
-            <Figure label={t.orders} value={stats.today.orders.toLocaleString("en-US")} />
-            <Figure label={t.posCash} value={money(stats.today.cash, t)} />
-            <Figure label={t.posCard} value={money(stats.today.card, t)} />
-            {Object.entries(stats.today.byType).map(([type, v]) => (
-              <Figure key={type} label={`${typeLabel[type] ?? type} · ${v.count}`} value={money(v.total, t)} />
-            ))}
-            {stats.today.cancelled > 0 && <Figure label={t.posCancelled} value={String(stats.today.cancelled)} />}
-          </dl>
-        </section>
-        <section>
-          <h3 className="font-display text-2xl tracking-wide text-ink">{t.posLast7}</h3>
-          <dl className="mt-3 border-t border-line">
-            <Figure label={t.posSales} value={money(stats.week.sales, t)} big />
-            <Figure label={t.orders} value={stats.week.orders.toLocaleString("en-US")} />
-          </dl>
-          <ul className="mt-2">
-            {stats.days.map((d) => (
-              <li key={d.day} className="flex items-baseline justify-between gap-3 border-b border-line py-2 text-sm">
-                <span className="text-muted">{dayLabel(d.day, t)}</span>
-                <span className="tabular-nums text-ink">
-                  {d.orders} · {money(d.sales, t)}
-                </span>
-              </li>
-            ))}
-          </ul>
-        </section>
+      <div className="mt-6 grid grid-cols-3 gap-1 rounded-xl border border-line p-1" role="tablist">
+        {(["today", "week", "month"] as const).map((x) => (
+          <button
+            key={x}
+            type="button"
+            role="tab"
+            aria-selected={period === x}
+            onClick={() => setPeriod(x)}
+            className={`pressable rounded-lg py-2.5 text-sm font-bold ${period === x ? "bg-ink text-bg" : "text-muted"}`}
+          >
+            {x === "today" ? t.today : x === "week" ? t.pos7Days : t.pos30Days}
+          </button>
+        ))}
       </div>
 
-      <div className="mt-10 grid gap-10 lg:grid-cols-2">
-        <section>
-          <h3 className="font-display text-2xl tracking-wide text-ink">{t.posBestToday}</h3>
-          {stats.today.top.length === 0 ? (
-            <p className="mt-3 border-t border-line pt-3 text-sm text-muted">{t.posNoSales}</p>
+      <div className="mt-4 rounded-2xl border border-line p-5">
+        <p className="text-sm font-semibold text-muted">{t.posSales}</p>
+        <p className="mt-1 font-display text-6xl leading-none tracking-wide tabular-nums text-ink">
+          {n(c.sales)} <span className="font-sans text-base font-bold text-muted">{t.currency}</span>
+        </p>
+        <div className="mt-2"><Change now={c.sales} before={p.sales} /></div>
+      </div>
+
+      <div className="mt-3 grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <Stat label={t.orders} value={n(c.orders)} sub={<Change now={c.orders} before={p.orders} />} />
+        <Stat label={t.posAverage} value={n(c.average)} sub={<Change now={c.average} before={p.average} />} />
+        <Stat label={t.posCash} value={n(c.cash)} />
+        <Stat label={t.posCard} value={n(c.card)} />
+        <Stat label={t.posVat} value={n(c.vat)} />
+        <Stat label={t.posService} value={n(c.service)} />
+        <Stat label={t.posCancelled} value={n(c.cancelled)} sub={c.cancelled ? <span className="text-xs text-muted">{money(c.cancelledValue, t)}</span> : null} />
+      </div>
+
+      <div className="mt-4 grid gap-4">
+        <Block title={t.posByDay}>
+          <Bars
+            values={stats.byDay.map((d) => d.sales)}
+            highlight={stats.byDay.length - 1}
+            labels={stats.byDay.map((d, i) => (stats.byDay.length <= 14 || i % 3 === 0 || i === stats.byDay.length - 1 ? dayNumber(d.day) : null))}
+          />
+        </Block>
+        <Block title={t.posBusyHours}>
+          {stats.byHour[busiest] > 0 && (
+            <p className="-mt-1 mb-3 text-sm text-muted">
+              {t.posBusiest}: <span dir="ltr" className="font-bold text-ink">{hourLabel(busiest)}–{hourLabel((busiest + 1) % 24)}</span>
+            </p>
+          )}
+          <Bars values={stats.byHour} labels={stats.byHour.map((_, h) => (h % 6 === 0 ? hourLabel(h) : null))} />
+        </Block>
+
+        <div className="grid gap-4 lg:grid-cols-2">
+          <Block title={t.posOrderTypes}>
+            {stats.byType.length === 0 ? (
+              <p className="text-sm text-muted">{t.posNoSales}</p>
+            ) : (
+              <ul className="flex flex-col gap-3">
+                {stats.byType.map((x) => (
+                  <li key={x.type}>
+                    <div className="flex items-baseline justify-between text-sm">
+                      <span className="font-semibold text-ink">{typeLabel[x.type] ?? x.type} <span className="font-normal text-muted">· {x.orders}</span></span>
+                      <span className="tabular-nums text-ink">{n(x.sales)}</span>
+                    </div>
+                    <div className="mt-1 h-2 rounded-full bg-line">
+                      <div className="h-2 rounded-full bg-accent" style={{ width: `${(x.sales / typeTotal) * 100}%` }} />
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Block>
+          <Block title={t.posByCashier}>
+            {stats.byStaff.length === 0 ? (
+              <p className="text-sm text-muted">{t.posNoSales}</p>
+            ) : (
+              <ul>
+                {stats.byStaff.map((s) => (
+                  <li key={s.name} className="flex items-baseline justify-between gap-3 border-b border-line py-2.5 last:border-0">
+                    <span className="font-semibold text-ink">{s.name}</span>
+                    <span className="text-sm tabular-nums text-muted">{t.orders}: {s.orders} · <span className="text-ink">{n(s.sales)}</span></span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Block>
+        </div>
+
+        <Block title={t.posBestSellers}>
+          {stats.topItems.length === 0 ? (
+            <p className="text-sm text-muted">{t.posNoSales}</p>
           ) : (
-            <ol className="mt-3 border-t border-line">
-              {stats.today.top.map((item, i) => (
-                <li key={item.name} className="flex items-baseline gap-3 border-b border-line py-2.5">
-                  <span className="w-6 text-sm tabular-nums text-muted">{i + 1}</span>
-                  <span className="min-w-0 flex-1 text-ink">{item.name}</span>
-                  <span className="font-semibold tabular-nums text-gold">{item.qty}</span>
+            <ol>
+              {stats.topItems.map((item, i) => (
+                <li key={item.name} className="flex items-baseline gap-3 border-b border-line py-2.5 last:border-0">
+                  <span className="w-5 text-sm tabular-nums text-muted">{i + 1}</span>
+                  <span className="min-w-0 flex-1 truncate text-ink">{item.name}</span>
+                  <span className="font-display text-xl text-gold">{item.qty}</span>
+                  <span className="w-16 text-end text-sm tabular-nums text-muted">{n(item.revenue)}</span>
                 </li>
               ))}
             </ol>
           )}
-        </section>
-        <section>
-          <h3 className="font-display text-2xl tracking-wide text-ink">{t.posRecent}</h3>
-          {stats.recent.length === 0 ? (
-            <p className="mt-3 border-t border-line pt-3 text-sm text-muted">{t.posNoSales}</p>
-          ) : (
-            <ul className="mt-3 border-t border-line">
-              {stats.recent.map((o) => (
-                <li key={`${o.createdAt}-${o.ticket}`} className={`border-b border-line py-2.5 ${o.status === "cancelled" ? "opacity-50" : ""}`}>
-                  <div className="flex items-baseline justify-between gap-3">
-                    <span className="text-sm text-muted">
-                      #{o.ticket} · {typeLabel[o.type]} · {time(o.createdAt, t)}
-                      {o.status === "cancelled" && ` · ${t.posCancelled}`}
-                    </span>
-                    <span className="font-semibold tabular-nums text-ink">{money(o.total, t)}</span>
-                  </div>
-                  <p className="text-sm text-ink">{o.items.map((i) => `${i.qty}× ${i.name}`).join(", ")}</p>
-                </li>
-              ))}
-            </ul>
-          )}
-        </section>
+        </Block>
       </div>
+
+      <section className="mt-10">
+        <h3 className="font-display text-2xl tracking-wide text-ink">{t.posRecent}</h3>
+        {stats.recent.length === 0 ? (
+          <p className="mt-3 border-t border-line pt-3 text-sm text-muted">{t.posNoSalesToday}</p>
+        ) : (
+          <ul className="mt-3 border-t border-line">
+            {stats.recent.map((o) => (
+              <li key={`${o.createdAt}-${o.ticket}`} className={`border-b border-line py-2.5 ${o.status === "cancelled" ? "opacity-50" : ""}`}>
+                <div className="flex items-baseline justify-between gap-3">
+                  <span className="text-sm text-muted">
+                    #{o.ticket} · {typeLabel[o.type]} · {time(o.createdAt, t)}
+                    {o.staff && ` · ${o.staff}`}
+                    {o.status === "cancelled" && ` · ${t.posCancelled}`}
+                  </span>
+                  <span className="font-semibold tabular-nums text-ink">{money(o.total, t)}</span>
+                </div>
+                <p className="text-sm text-ink">{o.items.map((i) => `${i.qty}× ${i.name}`).join(", ")}</p>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
 
       <section className="mt-10">
         <h3 className="font-display text-2xl tracking-wide text-ink">{t.posShifts}</h3>

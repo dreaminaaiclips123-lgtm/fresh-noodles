@@ -9,6 +9,7 @@ const SHIFTS_KEPT = 60;
 export const posKeys = {
   order: (id: string) => `fn:pos:o:${id}`,
   day: (day: string) => `fn:pos:day:${day}`,
+  agg: (day: string) => `fn:pos:agg:${day}`,
   shift: (id: string) => `fn:pos:s:${id}`,
   shifts: "fn:pos:shifts",
   lastSync: "fn:pos:last",
@@ -58,6 +59,9 @@ export type PosOrder = {
   payment: (typeof PAYMENTS)[number];
   total: number;
   deliveryFee: number;
+  vat: number;
+  service: number;
+  staff: string | null;
   createdAt: number;
   items: { name: string; qty: number; unitPrice: number }[];
 };
@@ -110,7 +114,20 @@ export function parsePosPayload(raw: unknown): { orders: PosOrder[]; shifts: Pos
           return name && qty && unitPrice !== null ? [{ name, qty, unitPrice }] : [];
         })
       : [];
-    orders.push({ id, ticket, type, status, payment, total, deliveryFee: money(o.deliveryFee) ?? 0, createdAt, items });
+    orders.push({
+      id,
+      ticket,
+      type,
+      status,
+      payment,
+      total,
+      deliveryFee: money(o.deliveryFee) ?? 0,
+      vat: money(o.vat) ?? 0,
+      service: money(o.service) ?? 0,
+      staff: text(o.staff, 60),
+      createdAt,
+      items,
+    });
   }
 
   const shifts: PosShift[] = [];
@@ -154,6 +171,7 @@ export async function storePosPayload(payload: { orders: PosOrder[]; shifts: Pos
   commands.push(["GET", posKeys.updateCommand], ["DEL", posKeys.updateCommand]);
   const results = await run(commands);
   const update = results[results.length - 2];
+  await refreshDays([...new Set(payload.orders.map((o) => cairoDay(o.createdAt)))]);
   return update ? { update: true } : {};
 }
 
@@ -162,28 +180,62 @@ export async function requestPcUpdate(now = Date.now()) {
   await run([["SET", posKeys.updateCommand, String(now), "EX", 86_400]]);
 }
 
-type Totals = { orders: number; sales: number; cash: number; card: number; cancelled: number };
-const emptyTotals = (): Totals => ({ orders: 0, sales: 0, cash: 0, card: 0, cancelled: 0 });
+// ---------- daily summaries ----------
+// Each day's sales are summed once, when its orders arrive, so a 30-day view
+// reads 60 small summaries instead of thousands of orders.
 
-function addUp(list: PosOrder[]) {
-  const totals = emptyTotals();
-  const byType: Record<string, { count: number; total: number }> = {};
-  const items = new Map<string, number>();
+export type DaySummary = {
+  sales: number;
+  orders: number;
+  vat: number;
+  service: number;
+  cash: number;
+  card: number;
+  cancelled: number;
+  cancelledValue: number;
+  byHour: number[];
+  byType: Record<string, { count: number; total: number }>;
+  items: Record<string, { qty: number; revenue: number }>;
+  staff: Record<string, { orders: number; sales: number }>;
+};
+
+const emptyDay = (): DaySummary => ({
+  sales: 0, orders: 0, vat: 0, service: 0, cash: 0, card: 0, cancelled: 0, cancelledValue: 0,
+  byHour: Array(24).fill(0), byType: {}, items: {}, staff: {},
+});
+
+const cairoHour = (at: number) =>
+  Number(new Intl.DateTimeFormat("en-GB", { timeZone: "Africa/Cairo", hour: "2-digit", hourCycle: "h23" }).format(at)) % 24;
+
+/** Sums one day's orders. Cancelled orders count only as cancelled. */
+export function summarize(list: PosOrder[]): DaySummary {
+  const d = emptyDay();
   for (const o of list) {
     if (o.status === "cancelled") {
-      totals.cancelled++;
+      d.cancelled++;
+      d.cancelledValue += o.total;
       continue;
     }
-    totals.orders++;
-    totals.sales += o.total;
-    totals[o.payment] += o.total;
-    byType[o.type] ??= { count: 0, total: 0 };
-    byType[o.type].count++;
-    byType[o.type].total += o.total;
-    for (const i of o.items) items.set(i.name, (items.get(i.name) ?? 0) + i.qty);
+    d.orders++;
+    d.sales += o.total;
+    d.vat += o.vat ?? 0;
+    d.service += o.service ?? 0;
+    d[o.payment] += o.total;
+    d.byHour[cairoHour(o.createdAt)] += o.total;
+    (d.byType[o.type] ??= { count: 0, total: 0 }).count++;
+    d.byType[o.type].total += o.total;
+    for (const i of o.items) {
+      const item = (d.items[i.name] ??= { qty: 0, revenue: 0 });
+      item.qty += i.qty;
+      item.revenue += i.qty * i.unitPrice;
+    }
+    if (o.staff) {
+      const p = (d.staff[o.staff] ??= { orders: 0, sales: 0 });
+      p.orders++;
+      p.sales += o.total;
+    }
   }
-  const top = [...items.entries()].map(([name, qty]) => ({ name, qty })).sort((a, b) => b.qty - a.qty).slice(0, 8);
-  return { totals, byType, top };
+  return d;
 }
 
 const parse = <T>(v: unknown): T | null => {
@@ -194,47 +246,116 @@ const parse = <T>(v: unknown): T | null => {
   }
 };
 
-/** What the admin's Restaurant section shows. */
-export async function readPosStats(now = Date.now()) {
+async function ordersFor(day: string) {
+  const [ids] = await run([["ZRANGE", posKeys.day(day), 0, -1]]);
+  const list = Array.isArray(ids) ? (ids as string[]) : [];
+  if (!list.length) return [];
+  const [values] = await run([["MGET", ...list.map(posKeys.order)]]);
+  return ((values as unknown[]) ?? []).map((v) => parse<PosOrder>(v)).filter((o): o is PosOrder => Boolean(o));
+}
+
+/** Recomputes the summaries of days that just received orders (new, or changed like a cancellation). */
+export async function refreshDays(days: string[]) {
+  if (!days.length) return;
+  const summaries = await Promise.all(days.map(async (day) => [day, summarize(await ordersFor(day))] as const));
+  await run(summaries.map(([day, sum]) => ["SET", posKeys.agg(day), JSON.stringify(sum), "EX", KEEP_SECONDS]));
+}
+
+function combine(list: DaySummary[]): DaySummary {
+  const t = emptyDay();
+  for (const d of list) {
+    for (const k of ["sales", "orders", "vat", "service", "cash", "card", "cancelled", "cancelledValue"] as const) t[k] += d[k];
+    d.byHour.forEach((v, h) => (t.byHour[h] += v));
+    for (const [k, v] of Object.entries(d.byType)) {
+      const x = (t.byType[k] ??= { count: 0, total: 0 });
+      x.count += v.count;
+      x.total += v.total;
+    }
+    for (const [k, v] of Object.entries(d.items)) {
+      const x = (t.items[k] ??= { qty: 0, revenue: 0 });
+      x.qty += v.qty;
+      x.revenue += v.revenue;
+    }
+    for (const [k, v] of Object.entries(d.staff)) {
+      const x = (t.staff[k] ??= { orders: 0, sales: 0 });
+      x.orders += v.orders;
+      x.sales += v.sales;
+    }
+  }
+  return t;
+}
+
+export type Period = "today" | "week" | "month";
+export const PERIOD_DAYS: Record<Period, number> = { today: 1, week: 7, month: 30 };
+
+const totals = (d: DaySummary) => ({
+  sales: d.sales,
+  orders: d.orders,
+  average: d.orders ? Math.round(d.sales / d.orders) : 0,
+  vat: d.vat,
+  service: d.service,
+  cash: d.cash,
+  card: d.card,
+  cancelled: d.cancelled,
+  cancelledValue: d.cancelledValue,
+});
+
+/** What the admin's Restaurant section shows, for today, 7 or 30 days. */
+export async function readPosStats(period: Period = "today", now = Date.now()) {
   const today = cairoDay(now);
-  const days = Array.from({ length: 7 }, (_, i) => addDays(today, -i));
-  const lists = await run([...days.map((d) => ["ZRANGE", posKeys.day(d), 0, -1]), ["ZREVRANGE", posKeys.shifts, 0, 9], ["GET", posKeys.lastSync], ["GET", posKeys.pc], ["GET", posKeys.updateCommand]]);
-  const idsByDay = lists.slice(0, days.length).map((l) => (Array.isArray(l) ? (l as string[]) : []));
-  const shiftIds = Array.isArray(lists[days.length]) ? (lists[days.length] as string[]) : [];
-  const lastSync = Number(lists[days.length + 1]) || null;
-  const pc = parse<PcInfo>(lists[days.length + 2]);
-  const updateRequestedAt = Number(lists[days.length + 3]) || null;
+  const days = PERIOD_DAYS[period];
+  const span = Math.max(days * 2, 14);
+  const dayList = Array.from({ length: span }, (_, i) => addDays(today, -i)); // newest first
 
-  const allIds = idsByDay.flat();
-  const [orderValues, shiftValues] = await Promise.all([
-    allIds.length ? run([["MGET", ...allIds.map(posKeys.order)]]).then(([v]) => (v as unknown[]) ?? []) : Promise.resolve([]),
-    shiftIds.length ? run([["MGET", ...shiftIds.map(posKeys.shift)]]).then(([v]) => (v as unknown[]) ?? []) : Promise.resolve([]),
+  const [aggs, recentIds, shiftIds, lastSyncRaw, pcRaw, updateRaw] = await run([
+    ["MGET", ...dayList.map(posKeys.agg)],
+    ["ZREVRANGE", posKeys.day(today), 0, 14],
+    ["ZREVRANGE", posKeys.shifts, 0, 9],
+    ["GET", posKeys.lastSync],
+    ["GET", posKeys.pc],
+    ["GET", posKeys.updateCommand],
   ]);
-  const byId = new Map<string, PosOrder>();
-  allIds.forEach((id, i) => {
-    const o = parse<PosOrder>(orderValues[i]);
-    if (o) byId.set(id, o);
-  });
+  const byDayMap = new Map<string, DaySummary>();
+  ((aggs as unknown[]) ?? []).forEach((v, i) => byDayMap.set(dayList[i], parse<DaySummary>(v) ?? emptyDay()));
+  const sum = (from: number, to: number) => combine(dayList.slice(from, to).map((d) => byDayMap.get(d)!));
+  const current = sum(0, days);
+  const previous = sum(days, days * 2);
 
-  const perDay = days.map((day, i) => {
-    const list = idsByDay[i].map((id) => byId.get(id)).filter((o): o is PosOrder => Boolean(o));
-    return { day, list };
-  });
-  const todayList = perDay[0].list;
-  const todayStats = addUp(todayList);
+  const recentList = Array.isArray(recentIds) ? (recentIds as string[]) : [];
+  const shiftList = Array.isArray(shiftIds) ? (shiftIds as string[]) : [];
+  const [recentValues, shiftValues] = await Promise.all([
+    recentList.length ? run([["MGET", ...recentList.map(posKeys.order)]]).then(([v]) => (v as unknown[]) ?? []) : Promise.resolve([]),
+    shiftList.length ? run([["MGET", ...shiftList.map(posKeys.shift)]]).then(([v]) => (v as unknown[]) ?? []) : Promise.resolve([]),
+  ]);
 
+  const chartDays = Math.max(days, 14);
   return {
-    lastSync,
-    pc,
-    updateRequestedAt,
-    today: { ...todayStats.totals, byType: todayStats.byType, top: todayStats.top },
-    days: perDay.map(({ day, list }) => ({ day, ...addUp(list).totals })),
-    week: addUp(perDay.flatMap((d) => d.list)).totals,
-    recent: [...todayList]
-      .sort((a, b) => b.createdAt - a.createdAt)
-      .slice(0, 15)
-      .map(({ ticket, type, status, payment, total, createdAt, items }) => ({ ticket, type, status, payment, total, createdAt, items })),
-    shifts: shiftValues.map((v) => parse<PosShift>(v)).filter((s): s is PosShift => Boolean(s)),
+    period,
+    lastSync: Number(lastSyncRaw) || null,
+    pc: parse<PcInfo>(pcRaw),
+    updateRequestedAt: Number(updateRaw) || null,
+    current: totals(current),
+    previous: totals(previous),
+    byDay: dayList
+      .slice(0, chartDays)
+      .reverse()
+      .map((day) => ({ day, sales: byDayMap.get(day)!.sales, orders: byDayMap.get(day)!.orders })),
+    byHour: current.byHour,
+    byType: Object.entries(current.byType)
+      .map(([type, v]) => ({ type, orders: v.count, sales: v.total }))
+      .sort((a, b) => b.sales - a.sales),
+    topItems: Object.entries(current.items)
+      .map(([name, v]) => ({ name, ...v }))
+      .sort((a, b) => b.qty - a.qty)
+      .slice(0, 10),
+    byStaff: Object.entries(current.staff)
+      .map(([name, v]) => ({ name, ...v }))
+      .sort((a, b) => b.sales - a.sales),
+    recent: recentValues
+      .map((v) => parse<PosOrder>(v))
+      .filter((o): o is PosOrder => Boolean(o))
+      .map(({ ticket, type, status, payment, total, createdAt, items, staff }) => ({ ticket, type, status, payment, total, createdAt, items, staff })),
+    shifts: shiftValues.map((v) => parse<PosShift>(v)).filter((x): x is PosShift => Boolean(x)),
   };
 }
 
