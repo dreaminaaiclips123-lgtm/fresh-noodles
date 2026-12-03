@@ -6,7 +6,8 @@ import type { PosStats } from "@/lib/analytics/pos";
 import { useAdminStrings } from "./AdminFrame";
 
 const REFRESH_MS = 30_000;
-const STALE_AFTER_MS = 10 * 60_000;
+// The shop PC checks in every minute; three minutes without word means it's off or offline.
+const STALE_AFTER_MS = 3 * 60_000;
 
 const money = (n: number, t: AdminStrings) => `${n.toLocaleString("en-US")} ${t.currency}`;
 const time = (at: number, t: AdminStrings) =>
@@ -131,6 +132,21 @@ function ShopPc({ stats, now, isSuper, onRequested }: { stats: PosStats; now: nu
         </button>
       )}
       <UpdateProgressBar stats={stats} now={now} />
+      {stats.pc?.printers && (
+        <div className="w-full text-muted">
+          <p>
+            {t.posReceiptPrinter}: <span className="font-semibold text-ink">{stats.pc.printers.receipt ?? t.posNoPrinter}</span>
+            {" · "}
+            {t.posKitchenPrinter}:{" "}
+            <span className="font-semibold text-ink">{stats.pc.printers.kitchen ?? t.posSameAsReceipt}</span>
+          </p>
+          {stats.pc.printers.installed.length > 0 && (
+            <p className="text-xs">
+              {t.posPrintersFound}: {stats.pc.printers.installed.join(", ")}
+            </p>
+          )}
+        </div>
+      )}
     </div>
   );
 }
@@ -244,9 +260,15 @@ export default function PosPanel({ isSuper }: { isSuper: boolean }) {
     <section className="mt-10 border-b border-line pb-12">
       <div className="flex flex-wrap items-baseline justify-between gap-3">
         <h2 className="font-display text-3xl tracking-wide text-accent">{t.posTitle}</h2>
-        <p className={`text-sm font-semibold ${stale ? "text-gold" : "text-muted"}`}>
-          {stats.lastSync ? `${t.posLastSync} ${ago(stats.lastSync, now, t)}` : t.posNeverSynced}
-          {stale && stats.lastSync ? ` · ${t.posStale}` : ""}
+        <p className="flex items-center gap-2 text-sm font-semibold">
+          <span
+            aria-hidden
+            className={`inline-block h-2.5 w-2.5 rounded-full ${stale ? "bg-gold" : "bg-[#3fae6a]"}`}
+          />
+          <span className="text-ink">{stale ? t.posPcOffline : t.posPcOnline}</span>
+          <span className="text-muted">
+            · {stats.lastSync ? `${t.posLastSync} ${ago(stats.lastSync, now, t)}` : t.posNeverSynced}
+          </span>
         </p>
       </div>
 

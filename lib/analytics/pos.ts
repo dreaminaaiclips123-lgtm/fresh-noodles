@@ -54,6 +54,8 @@ export type PcInfo = {
   version: string | null;
   builtAt: string | null;
   update: { ok: boolean; from: string | null; to: string | null; at: string; error?: string; note?: string } | null;
+  /** The printers Windows has on the shop PC, and which does what. */
+  printers?: { installed: string[]; receipt: string | null; kitchen: string | null } | null;
 };
 
 function parsePc(raw: unknown): PcInfo | null {
@@ -74,6 +76,17 @@ function parsePc(raw: unknown): PcInfo | null {
             ...(u.note ? { note: text(u.note, 80) ?? undefined } : {}),
           }
         : null,
+    printers: parsePrinters(p.printers),
+  };
+}
+
+function parsePrinters(raw: unknown): PcInfo["printers"] {
+  const p = raw as Record<string, unknown> | null | undefined;
+  if (!p || typeof p !== "object" || !Array.isArray(p.installed)) return null;
+  return {
+    installed: p.installed.slice(0, 20).map((n) => text(n, 120)).filter((n): n is string => Boolean(n)),
+    receipt: text(p.receipt, 120),
+    kitchen: text(p.kitchen, 120),
   };
 }
 
