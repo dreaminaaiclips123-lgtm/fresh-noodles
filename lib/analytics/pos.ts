@@ -58,6 +58,7 @@ export type PcInfo = {
   printers?: { installed: string[]; receipt: string | null; kitchen: string | null } | null;
   /** The last print job on the shop PC, for checking printers remotely. */
   lastPrint?: { ok: boolean; at: string; printer: string | null; label: string; error?: string } | null;
+  printerDiag?: { spooler: string; error: string | null } | null;
 };
 
 function parsePc(raw: unknown): PcInfo | null {
@@ -80,6 +81,13 @@ function parsePc(raw: unknown): PcInfo | null {
         : null,
     printers: parsePrinters(p.printers),
     lastPrint: parseLastPrint(p.lastPrint),
+    printerDiag:
+      p.printerDiag && typeof p.printerDiag === "object"
+        ? {
+            spooler: text((p.printerDiag as Record<string, unknown>).spooler, 40) ?? "unknown",
+            error: text((p.printerDiag as Record<string, unknown>).error, 200),
+          }
+        : null,
   };
 }
 

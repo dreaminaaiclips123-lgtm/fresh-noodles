@@ -152,7 +152,13 @@ function ShopPc({ stats, now, isSuper, onRequested }: { stats: PosStats; now: nu
               {t.posPrintersFound}: {stats.pc.printers.installed.join(", ")}
             </p>
           )}
-          {stats.pc.printers.installed.length === 0 && <p className="font-semibold text-gold">{t.posNoPrintersFound}</p>}
+          {stats.pc.printers.installed.length === 0 && (
+            <p className="font-semibold text-gold">
+              {t.posNoPrintersFound}
+              {stats.pc.printerDiag && ` · ${t.posPrintService}: ${stats.pc.printerDiag.spooler}`}
+              {stats.pc.printerDiag?.error ? ` · ${stats.pc.printerDiag.error}` : ""}
+            </p>
+          )}
         </div>
       )}
     </div>
