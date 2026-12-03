@@ -6,8 +6,8 @@ import type { PosStats } from "@/lib/analytics/pos";
 import { useAdminStrings } from "./AdminFrame";
 
 const REFRESH_MS = 30_000;
-// The shop PC checks in every minute; three minutes without word means it's off or offline.
-const STALE_AFTER_MS = 3 * 60_000;
+// New versions check in every minute, older ones every 5; 7 minutes without word means it's off or offline.
+const STALE_AFTER_MS = 7 * 60_000;
 
 const money = (n: number, t: AdminStrings) => `${n.toLocaleString("en-US")} ${t.currency}`;
 const time = (at: number, t: AdminStrings) =>
