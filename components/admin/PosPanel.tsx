@@ -140,11 +140,19 @@ function ShopPc({ stats, now, isSuper, onRequested }: { stats: PosStats; now: nu
             {t.posKitchenPrinter}:{" "}
             <span className="font-semibold text-ink">{stats.pc.printers.kitchen ?? t.posSameAsReceipt}</span>
           </p>
+          {stats.pc.lastPrint && (
+            <p className={stats.pc.lastPrint.ok ? "" : "font-semibold text-gold"}>
+              {t.posLastPrint}: {stats.pc.lastPrint.ok ? t.posPrintOk : t.posPrintFailed} · {stats.pc.lastPrint.label} ·{" "}
+              {stats.pc.lastPrint.printer ?? t.posNoPrinter} · {time(Date.parse(stats.pc.lastPrint.at), t)}
+              {stats.pc.lastPrint.error ? ` · ${stats.pc.lastPrint.error}` : ""}
+            </p>
+          )}
           {stats.pc.printers.installed.length > 0 && (
             <p className="text-xs">
               {t.posPrintersFound}: {stats.pc.printers.installed.join(", ")}
             </p>
           )}
+          {stats.pc.printers.installed.length === 0 && <p className="font-semibold text-gold">{t.posNoPrintersFound}</p>}
         </div>
       )}
     </div>

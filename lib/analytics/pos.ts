@@ -56,6 +56,8 @@ export type PcInfo = {
   update: { ok: boolean; from: string | null; to: string | null; at: string; error?: string; note?: string } | null;
   /** The printers Windows has on the shop PC, and which does what. */
   printers?: { installed: string[]; receipt: string | null; kitchen: string | null } | null;
+  /** The last print job on the shop PC, for checking printers remotely. */
+  lastPrint?: { ok: boolean; at: string; printer: string | null; label: string; error?: string } | null;
 };
 
 function parsePc(raw: unknown): PcInfo | null {
@@ -77,7 +79,15 @@ function parsePc(raw: unknown): PcInfo | null {
           }
         : null,
     printers: parsePrinters(p.printers),
+    lastPrint: parseLastPrint(p.lastPrint),
   };
+}
+
+function parseLastPrint(raw: unknown): PcInfo["lastPrint"] {
+  const p = raw as Record<string, unknown> | null | undefined;
+  if (!p || typeof p !== "object" || typeof p.ok !== "boolean") return null;
+  const error = text(p.error, 200);
+  return { ok: p.ok, at: text(p.at, 40) ?? "", printer: text(p.printer, 120), label: text(p.label, 40) ?? "", ...(error ? { error } : {}) };
 }
 
 function parsePrinters(raw: unknown): PcInfo["printers"] {
