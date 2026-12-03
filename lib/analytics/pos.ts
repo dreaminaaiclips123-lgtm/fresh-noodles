@@ -138,7 +138,7 @@ const time = (s: unknown) => {
 const oneOf = <T extends string>(list: readonly T[], v: unknown) => (list.includes(v as T) ? (v as T) : null);
 
 /** Checks everything the PC sends; anything malformed is dropped, not stored. */
-export function parsePosPayload(raw: unknown): { orders: PosOrder[]; shifts: PosShift[]; pc: PcInfo | null } | null {
+export function parsePosPayload(raw: unknown): { orders: PosOrder[]; shifts: PosShift[]; pc: PcInfo | null; reset: boolean } | null {
   const data = raw as { orders?: unknown; shifts?: unknown; pc?: unknown };
   if (!data || !Array.isArray(data.orders) || !Array.isArray(data.shifts)) return null;
   if (data.orders.length > 500 || data.shifts.length > 100) return null;
@@ -198,11 +198,31 @@ export function parsePosPayload(raw: unknown): { orders: PosOrder[]; shifts: Pos
       orderCount: maybeMoney(s.orderCount),
     });
   }
-  return { orders, shifts, pc: parsePc(data.pc) };
+  return { orders, shifts, pc: parsePc(data.pc), reset: (raw as { reset?: unknown }).reset === true };
+}
+
+/** Sales keys a reset removes. The PC's own status, the last check-in and commands stay. */
+const RESET_PATTERNS = ["fn:pos:o:*", "fn:pos:day:*", "fn:pos:agg:*", "fn:pos:s:*"];
+
+/** The owner wiped the test sales on the shop PC: wipe the website's copy too. */
+export async function wipePosSales() {
+  for (const pattern of RESET_PATTERNS) {
+    let cursor = "0";
+    do {
+      const [[next, keys]] = (await run([["SCAN", cursor, "MATCH", pattern, "COUNT", 500]])) as [[string, string[]]];
+      cursor = String(next);
+      if (keys.length) await run([["DEL", ...keys]]);
+    } while (cursor !== "0");
+  }
+  await run([["DEL", posKeys.shifts]]);
 }
 
 /** Stores a batch and returns any command waiting for the PC (delivered once). */
-export async function storePosPayload(payload: { orders: PosOrder[]; shifts: PosShift[]; pc?: PcInfo | null }, now = Date.now()) {
+export async function storePosPayload(
+  payload: { orders: PosOrder[]; shifts: PosShift[]; pc?: PcInfo | null; reset?: boolean },
+  now = Date.now()
+) {
+  if (payload.reset) await wipePosSales();
   const commands: (string | number)[][] = [];
   for (const o of payload.orders) {
     const day = posKeys.day(cairoDay(o.createdAt));
