@@ -261,6 +261,11 @@ export async function storePosPayload(
   return update ? { update: true } : {};
 }
 
+/** Takes back an update request the PC hasn't picked up, and clears the progress bar. */
+export async function cancelPcUpdate() {
+  await run([["DEL", posKeys.updateCommand], ["DEL", posKeys.updateProgress]]);
+}
+
 /** The superadmin's "Update shop PC now": the PC picks it up on its next check-in (within 5 minutes). */
 export async function requestPcUpdate(now = Date.now()) {
   await run([["SET", posKeys.updateCommand, String(now), "EX", 86_400], ["DEL", posKeys.updateProgress]]);

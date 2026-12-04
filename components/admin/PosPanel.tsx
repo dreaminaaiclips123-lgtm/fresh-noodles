@@ -91,6 +91,19 @@ function ShopPc({ stats, now, isSuper, onRequested }: { stats: PosStats; now: nu
   const [message, setMessage] = useState("");
   const update = stats.pc?.update;
 
+  const cancelUpdate = async () => {
+    setBusy(true);
+    setMessage("");
+    try {
+      const res = await fetch("/api/admin/pos/update", { method: "DELETE" });
+      setMessage(res.ok ? t.posUpdateCancelled : t.posUpdateFailed);
+      if (res.ok) onRequested();
+    } catch {
+      setMessage(t.connectionError);
+    }
+    setBusy(false);
+  };
+
   const requestUpdate = async () => {
     setBusy(true);
     setMessage("");
@@ -129,6 +142,16 @@ function ShopPc({ stats, now, isSuper, onRequested }: { stats: PosStats; now: nu
           className="pressable min-h-11 rounded-full border border-line px-5 font-bold text-ink hover:border-gold disabled:opacity-50"
         >
           {t.posUpdateNow}
+        </button>
+      )}
+      {isSuper && updateState(stats, now)?.active && (
+        <button
+          type="button"
+          onClick={cancelUpdate}
+          disabled={busy}
+          className="pressable min-h-11 rounded-full border border-line px-5 font-bold text-muted hover:border-gold hover:text-ink disabled:opacity-50"
+        >
+          {t.posUpdateCancel}
         </button>
       )}
       <UpdateProgressBar stats={stats} now={now} />
