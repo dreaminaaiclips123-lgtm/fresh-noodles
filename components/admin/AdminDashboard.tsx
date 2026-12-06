@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { AdminStrings } from "@/lib/admin-i18n";
 import { LanguageButton, useAdminStrings } from "./AdminFrame";
 import PosPanel from "./PosPanel";
+import ReportsPanel from "./ReportsPanel";
 
 const PULSE_MS = 5_000;
 // Slower checks on a screen nobody is touching, and a full reload now and then
@@ -26,10 +27,8 @@ type Totals = { visits: number; seconds: number; orders: number; revenue: number
 type Stats = {
   live: number;
   today: Day;
-  thisWeek: Totals;
+  range: Totals & { from: string; to: string };
   days: Day[];
-  week: string;
-  weeks: string[];
   items: { name: string; qty: number }[];
   recent: {
     at: number;
@@ -207,6 +206,74 @@ function ResetPanel({ onReset }: { onReset: () => void }) {
   );
 }
 
+/** From / to dates, plus quick picks. */
+function RangePicker({
+  from,
+  to,
+  today,
+  onChange,
+}: {
+  from: string;
+  to: string;
+  today: string;
+  onChange: (range: { from: string; to: string }) => void;
+}) {
+  const { t } = useAdminStrings();
+  const back = (days: number) => {
+    const d = new Date(`${today}T12:00:00Z`);
+    d.setUTCDate(d.getUTCDate() - days);
+    return d.toISOString().slice(0, 10);
+  };
+  const presets = [
+    { label: t.rangeToday, from: today },
+    { label: t.range7, from: back(6) },
+    { label: t.range30, from: back(29) },
+    { label: t.rangeMonth, from: `${today.slice(0, 8)}01` },
+  ];
+  const field = "rounded-lg border border-line bg-surface-2 px-3 py-2 text-sm text-ink [color-scheme:dark]";
+  return (
+    <section className="mt-10 flex flex-wrap items-end gap-3 rounded-2xl border border-line bg-surface p-4">
+      <label className="text-xs font-semibold text-muted">
+        {t.rangeFrom}
+        <input
+          type="date"
+          value={from}
+          min={back(119)}
+          max={to}
+          onChange={(e) => e.target.value && onChange({ from: e.target.value, to })}
+          className={`mt-1 block ${field}`}
+        />
+      </label>
+      <label className="text-xs font-semibold text-muted">
+        {t.rangeTo}
+        <input
+          type="date"
+          value={to}
+          min={from}
+          max={today}
+          onChange={(e) => e.target.value && onChange({ from, to: e.target.value })}
+          className={`mt-1 block ${field}`}
+        />
+      </label>
+      <div className="flex flex-wrap gap-2">
+        {presets.map((p) => {
+          const active = from === p.from && to === today;
+          return (
+            <button
+              key={p.label}
+              type="button"
+              onClick={() => onChange({ from: p.from, to: today })}
+              className={`pressable min-h-10 rounded-full px-4 text-sm font-bold ${active ? "bg-ink text-bg" : "border border-line text-muted hover:text-ink"}`}
+            >
+              {p.label}
+            </button>
+          );
+        })}
+      </div>
+    </section>
+  );
+}
+
 type View = "home" | "restaurant" | "website";
 const viewFromHash = (): View => {
   if (typeof window === "undefined") return "home";
@@ -217,6 +284,7 @@ const viewFromHash = (): View => {
 export default function AdminDashboard({ name, isSuper }: { name: string; isSuper: boolean }) {
   const { t } = useAdminStrings();
   const [view, setViewState] = useState<View>("home");
+  const [restaurantTab, setRestaurantTab] = useState<"overview" | "reports">("overview");
   const [restaurantToday, setRestaurantToday] = useState<{ sales: number; orders: number } | null>(null);
   // Each section is its own page (#restaurant, #website), so the phone's back button works.
   useEffect(() => {
@@ -238,7 +306,8 @@ export default function AdminDashboard({ name, isSuper }: { name: string; isSupe
       .catch(() => {});
   }, [view]);
   const [stats, setStats] = useState<Stats | null>(null);
-  const [week, setWeek] = useState("");
+  // Website stats for any dates: from and to (Cairo days). Empty = this week so far.
+  const [range, setRange] = useState<{ from: string; to: string } | null>(null);
   const [failed, setFailed] = useState(false);
   const [newOrder, setNewOrder] = useState<number | null>(null);
   const lastStamp = useRef<string | null>(null);
@@ -246,7 +315,7 @@ export default function AdminDashboard({ name, isSuper }: { name: string; isSupe
 
   const load = useCallback(async () => {
     try {
-      const res = await fetch(`/api/admin/stats${week ? `?week=${week}` : ""}`);
+      const res = await fetch(`/api/admin/stats${range ? `?from=${range.from}&to=${range.to}` : ""}`);
       if (res.status === 401) return window.location.reload();
       if (!res.ok) throw new Error();
       const data: Stats = await res.json();
@@ -260,7 +329,7 @@ export default function AdminDashboard({ name, isSuper }: { name: string; isSupe
     } catch {
       setFailed(true);
     }
-  }, [week]);
+  }, [range]);
 
   const pulse = useCallback(async () => {
     try {
@@ -385,7 +454,25 @@ export default function AdminDashboard({ name, isSuper }: { name: string; isSupe
         </button>
       )}
 
-      {view === "restaurant" && <PosPanel isSuper={isSuper} />}
+      {view === "restaurant" && (
+        <>
+          <div role="tablist" className="mt-6 inline-flex rounded-full border border-line p-1">
+            {(["overview", "reports"] as const).map((x) => (
+              <button
+                key={x}
+                type="button"
+                role="tab"
+                aria-selected={restaurantTab === x}
+                onClick={() => setRestaurantTab(x)}
+                className={`pressable min-h-10 rounded-full px-5 text-sm font-bold ${restaurantTab === x ? "bg-ink text-bg" : "text-muted"}`}
+              >
+                {x === "overview" ? t.tabOverview : t.reportsTitle}
+              </button>
+            ))}
+          </div>
+          {restaurantTab === "overview" ? <PosPanel isSuper={isSuper} /> : <ReportsPanel />}
+        </>
+      )}
 
       {view === "website" && (
       <>
@@ -415,29 +502,23 @@ export default function AdminDashboard({ name, isSuper }: { name: string; isSupe
             <p className="text-sm text-muted">{t.viewingNote}</p>
           </section>
 
-          <div className="mt-12 grid gap-10 sm:grid-cols-2">
+          <RangePicker from={stats.range.from} to={stats.range.to} today={stats.today.day} onChange={setRange} />
+
+          <div className="mt-8 grid gap-10 sm:grid-cols-2">
             <Summary title={t.today} totals={stats.today} />
-            <Summary title={t.thisWeek} totals={stats.thisWeek} />
+            <Summary
+              title={stats.range.from === stats.range.to ? shortDate(stats.range.from, t) : `${shortDate(stats.range.from, t)} → ${shortDate(stats.range.to, t)}`}
+              totals={stats.range}
+            />
           </div>
 
           <div className="mt-14 grid gap-10 lg:grid-cols-2">
             <section>
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <h2 className="font-display text-2xl tracking-wide text-ink">{t.mostOrdered}</h2>
-                <label className="text-sm text-muted">
-                  <span className="sr-only">{t.weekStarting}</span>
-                  <select
-                    value={stats.week}
-                    onChange={(e) => setWeek(e.target.value)}
-                    className="rounded-lg border border-line bg-surface-2 px-3 py-2 text-sm text-ink"
-                  >
-                    {stats.weeks.map((w, i) => (
-                      <option key={w} value={w}>
-                        {i === 0 ? t.thisWeek : `${t.weekOf} ${shortDate(w, t)}`}
-                      </option>
-                    ))}
-                  </select>
-                </label>
+<span className="text-sm text-muted">
+                  {shortDate(stats.range.from, t)} → {shortDate(stats.range.to, t)}
+                </span>
               </div>
               {stats.items.length === 0 ? (
                 <p className="mt-4 border-t border-line pt-4 text-sm text-muted">{t.noOrdersThisWeek}</p>
@@ -487,7 +568,7 @@ export default function AdminDashboard({ name, isSuper }: { name: string; isSupe
           </div>
 
           <section className="mt-14">
-            <h2 className="font-display text-2xl tracking-wide text-ink">{t.last7Days}</h2>
+            <h2 className="font-display text-2xl tracking-wide text-ink">{t.rangeTotals}</h2>
             <div className="mt-3 overflow-x-auto">
               <table className="w-full min-w-[34rem] text-start text-sm">
                 <thead className="text-muted">

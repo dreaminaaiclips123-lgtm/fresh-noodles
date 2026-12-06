@@ -54,6 +54,7 @@ export const keys = {
   visits: (day: string) => `fn:visits:${day}`,
   daily: (day: string) => `fn:daily:${day}`,
   weekItems: (week: string) => `fn:items:${week}`,
+  dayItems: (day: string) => `fn:items:day:${day}`,
   beatGate: (sid: string) => `fn:beat:${sid}`,
   orderGate: (sid: string) => `fn:ordergate:${sid}`,
   alertHour: (hour: number) => `fn:alerts:${hour}`,

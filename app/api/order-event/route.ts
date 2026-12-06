@@ -83,6 +83,8 @@ export async function POST(req: Request) {
     const day = cairoDay(now);
     const daily = keys.daily(day);
     const weekItems = keys.weekItems(weekOf(day));
+    // Per day too, so the admin can see most ordered for any date range.
+    const dayItems = keys.dayItems(day);
     const food = lines.reduce((n, l) => n + cartUnitPrice(l.item) * l.qty, 0);
     const delivery = food >= SITE.freeDeliveryThreshold ? 0 : SITE.deliveryFee;
     const record = {
@@ -100,6 +102,8 @@ export async function POST(req: Request) {
       ["EXPIRE", daily, DAY_TTL],
       ...lines.map((l) => ["HINCRBY", weekItems, l.item.name, l.qty]),
       ["EXPIRE", weekItems, WEEK_TTL],
+      ...lines.map((l) => ["HINCRBY", dayItems, l.item.name, l.qty]),
+      ["EXPIRE", dayItems, WEEK_TTL],
       ["GET", keys.telegramChat],
       ["INCR", keys.alertHour(hour)],
       ["EXPIRE", keys.alertHour(hour), 7200],

@@ -480,3 +480,37 @@ export async function readPosStats(period: Period = "today", now = Date.now()) {
 }
 
 export type PosStats = Awaited<ReturnType<typeof readPosStats>>;
+
+export type DailyReport = { day: string; summary: DaySummary; shifts: PosShift[] };
+
+/**
+ * Finished days, newest first, for the "Daily reports" list: a day appears
+ * once it is over (after midnight Cairo time) and had any sales.
+ */
+export async function listReportDays(now = Date.now(), howMany = 45) {
+  const today = cairoDay(now);
+  const days = Array.from({ length: howMany }, (_, i) => addDays(today, -(i + 1)));
+  const [aggs] = await run([["MGET", ...days.map(posKeys.agg)]]);
+  return ((aggs as unknown[]) ?? [])
+    .map((v, i) => ({ day: days[i], summary: parse<DaySummary>(v) }))
+    .filter((d) => d.summary && (d.summary.orders > 0 || d.summary.talabatOrders > 0 || d.summary.cancelled > 0))
+    .map((d) => ({ day: d.day, sales: d.summary!.sales, orders: d.summary!.orders }));
+}
+
+/** The full report of one finished day: totals, payments, dishes, cashiers and that day's shifts. */
+export async function readDailyReport(day: string): Promise<DailyReport | null> {
+  const [agg, shiftIds] = await run([
+    ["GET", posKeys.agg(day)],
+    ["ZREVRANGE", posKeys.shifts, 0, SHIFTS_KEPT],
+  ]);
+  const summary = parse<DaySummary>(agg);
+  if (!summary) return null;
+  const ids = Array.isArray(shiftIds) ? (shiftIds as string[]) : [];
+  const [values] = ids.length ? await run([["MGET", ...ids.map(posKeys.shift)]]) : [[]];
+  const shifts = ((values as unknown[]) ?? [])
+    .map((v) => parse<PosShift>(v))
+    .filter((s): s is PosShift => Boolean(s))
+    .filter((s) => cairoDay(s.openedAt) === day || (s.closedAt !== null && cairoDay(s.closedAt) === day))
+    .sort((a, b) => a.openedAt - b.openedAt);
+  return { day, summary, shifts };
+}
