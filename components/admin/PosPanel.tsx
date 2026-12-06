@@ -297,6 +297,7 @@ export default function PosPanel({ isSuper }: { isSuper: boolean }) {
     <section className="mt-10 border-b border-line pb-12">
       <div className="flex flex-wrap items-baseline justify-between gap-3">
         <h2 className="font-display text-3xl tracking-wide text-accent">{t.posTitle}</h2>
+{isSuper && (
         <p className="flex items-center gap-2 text-sm font-semibold">
           <span
             aria-hidden
@@ -307,9 +308,10 @@ export default function PosPanel({ isSuper }: { isSuper: boolean }) {
             · {stats.lastSync ? `${t.posLastSync} ${ago(stats.lastSync, now, t)}` : t.posNeverSynced}
           </span>
         </p>
+        )}
       </div>
 
-      <ShopPc stats={stats} now={now} isSuper={isSuper} onRequested={load} />
+      {isSuper && <ShopPc stats={stats} now={now} isSuper={isSuper} onRequested={load} />}
 
       <div className="mt-6 grid grid-cols-3 gap-1 rounded-xl border border-line p-1" role="tablist">
         {(["today", "week", "month"] as const).map((x) => (

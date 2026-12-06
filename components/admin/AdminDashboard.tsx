@@ -207,8 +207,36 @@ function ResetPanel({ onReset }: { onReset: () => void }) {
   );
 }
 
+type View = "home" | "restaurant" | "website";
+const viewFromHash = (): View => {
+  if (typeof window === "undefined") return "home";
+  const h = window.location.hash.slice(1);
+  return h === "restaurant" || h === "website" ? h : "home";
+};
+
 export default function AdminDashboard({ name, isSuper }: { name: string; isSuper: boolean }) {
   const { t } = useAdminStrings();
+  const [view, setViewState] = useState<View>("home");
+  const [restaurantToday, setRestaurantToday] = useState<{ sales: number; orders: number } | null>(null);
+  // Each section is its own page (#restaurant, #website), so the phone's back button works.
+  useEffect(() => {
+    const sync = () => setViewState(viewFromHash());
+    sync();
+    window.addEventListener("hashchange", sync);
+    return () => window.removeEventListener("hashchange", sync);
+  }, []);
+  const go = (next: View) => {
+    window.location.hash = next === "home" ? "" : next;
+    setViewState(next);
+    window.scrollTo({ top: 0 });
+  };
+  useEffect(() => {
+    if (view !== "home") return;
+    fetch("/api/admin/pos?period=today")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => d && setRestaurantToday({ sales: d.current?.sales ?? 0, orders: d.current?.orders ?? 0 }))
+      .catch(() => {});
+  }, [view]);
   const [stats, setStats] = useState<Stats | null>(null);
   const [week, setWeek] = useState("");
   const [failed, setFailed] = useState(false);
@@ -313,9 +341,55 @@ export default function AdminDashboard({ name, isSuper }: { name: string; isSupe
         </div>
       </header>
 
-      <PosPanel isSuper={isSuper} />
+      {view === "home" && (
+        <div className="mt-10 grid gap-4 sm:grid-cols-2">
+          <button
+            type="button"
+            onClick={() => go("restaurant")}
+            className="pressable group rounded-2xl border border-line bg-surface p-6 text-start hover:border-gold"
+          >
+            <span className="flex items-baseline justify-between">
+              <span className="font-display text-3xl tracking-wide text-accent">{t.posTitle}</span>
+              <span aria-hidden className="text-2xl text-muted group-hover:text-gold">→</span>
+            </span>
+            <span className="mt-6 block text-sm text-muted">{t.today}</span>
+            <span className="block font-display text-6xl leading-none tabular-nums text-ink">
+              {restaurantToday ? restaurantToday.sales.toLocaleString("en-US") : "–"}
+              <span className="ms-2 font-sans text-base font-bold text-muted">{t.currency}</span>
+            </span>
+            <span className="mt-2 block text-sm text-muted">
+              {restaurantToday ? `${restaurantToday.orders} ${t.orders}` : t.loading}
+            </span>
+          </button>
+          <button
+            type="button"
+            onClick={() => go("website")}
+            className="pressable group rounded-2xl border border-line bg-surface p-6 text-start hover:border-gold"
+          >
+            <span className="flex items-baseline justify-between">
+              <span className="font-display text-3xl tracking-wide text-accent">{t.websiteTitle}</span>
+              <span aria-hidden className="text-2xl text-muted group-hover:text-gold">→</span>
+            </span>
+            <span className="mt-6 block text-sm text-muted">{t.viewingNow}</span>
+            <span className="block font-display text-6xl leading-none tabular-nums text-gold">{stats ? stats.live : "–"}</span>
+            <span className="mt-2 block text-sm text-muted">
+              {stats ? `${t.today}: ${stats.today.orders} ${t.orders} · ${money(stats.today.revenue, t)}` : t.loading}
+            </span>
+          </button>
+        </div>
+      )}
 
-      <h2 className="mt-12 font-display text-3xl tracking-wide text-accent">{t.websiteTitle}</h2>
+      {view !== "home" && (
+        <button type="button" onClick={() => go("home")} className="sweep-link mt-8 text-sm font-semibold text-muted">
+          ← {t.back}
+        </button>
+      )}
+
+      {view === "restaurant" && <PosPanel isSuper={isSuper} />}
+
+      {view === "website" && (
+      <>
+      <h2 className="mt-6 font-display text-3xl tracking-wide text-accent">{t.websiteTitle}</h2>
 
       {newOrder !== null && (
         <p role="status" className="mt-6 rounded-xl bg-gold px-4 py-3 text-sm font-bold text-gold-ink">
@@ -453,6 +527,8 @@ export default function AdminDashboard({ name, isSuper }: { name: string; isSupe
             <div className="pb-10" />
           )}
         </>
+      )}
+      </>
       )}
     </div>
   );
