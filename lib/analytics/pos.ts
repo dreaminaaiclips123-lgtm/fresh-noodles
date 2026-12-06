@@ -125,6 +125,9 @@ export type PosOrder = {
   /** The cash and card parts (a split bill pays some of each). */
   paidCash?: number | null;
   paidCard?: number | null;
+  /** Tips on top of the bill (not sales). */
+  tip?: number;
+  tipMethod?: "cash" | "card" | null;
   total: number;
   deliveryFee: number;
   vat: number;
@@ -191,6 +194,8 @@ export function parsePosPayload(raw: unknown): { orders: PosOrder[]; shifts: Pos
       payment,
       paidCash: money(o.paidCash),
       paidCard: money(o.paidCard),
+      tip: money(o.tip) ?? 0,
+      tipMethod: o.tipMethod === "cash" || o.tipMethod === "card" ? o.tipMethod : null,
       total,
       deliveryFee: money(o.deliveryFee) ?? 0,
       vat: money(o.vat) ?? 0,
@@ -292,6 +297,9 @@ export type DaySummary = {
   unpaid: number;
   talabatOrders: number;
   talabatSales: number;
+  /** Tips (not in sales). Older days may not have them. */
+  tipsCash?: number;
+  tipsCard?: number;
   byHour: number[];
   byType: Record<string, { count: number; total: number }>;
   items: Record<string, { qty: number; revenue: number }>;
@@ -300,7 +308,7 @@ export type DaySummary = {
 
 const emptyDay = (): DaySummary => ({
   sales: 0, orders: 0, vat: 0, service: 0, cash: 0, card: 0, cancelled: 0, cancelledValue: 0,
-  unpaid: 0, talabatOrders: 0, talabatSales: 0,
+  unpaid: 0, talabatOrders: 0, talabatSales: 0, tipsCash: 0, tipsCard: 0,
   byHour: Array(24).fill(0), byType: {}, items: {}, staff: {},
 });
 
@@ -334,6 +342,8 @@ export function summarize(list: PosOrder[]): DaySummary {
       // A split bill counts its cash part as cash and the rest as card.
       d.cash += o.paidCash ?? (o.payment === "cash" ? o.total : 0);
       d.card += o.paidCard ?? (o.payment === "card" ? o.total : 0);
+      if (o.tip && o.tipMethod === "cash") d.tipsCash = (d.tipsCash ?? 0) + o.tip;
+      if (o.tip && o.tipMethod === "card") d.tipsCard = (d.tipsCard ?? 0) + o.tip;
     } else d.unpaid++;
     d.byHour[cairoHour(o.createdAt)] += o.total;
     (d.byType[o.type] ??= { count: 0, total: 0 }).count++;
@@ -380,6 +390,8 @@ function combine(list: DaySummary[]): DaySummary {
   for (const d of list) {
     for (const k of ["sales", "orders", "vat", "service", "cash", "card", "cancelled", "cancelledValue", "unpaid", "talabatOrders", "talabatSales"] as const)
       t[k] += d[k] ?? 0;
+    t.tipsCash = (t.tipsCash ?? 0) + (d.tipsCash ?? 0);
+    t.tipsCard = (t.tipsCard ?? 0) + (d.tipsCard ?? 0);
     d.byHour.forEach((v, h) => (t.byHour[h] += v));
     for (const [k, v] of Object.entries(d.byType)) {
       const x = (t.byType[k] ??= { count: 0, total: 0 });

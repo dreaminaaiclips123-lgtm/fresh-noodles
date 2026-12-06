@@ -80,6 +80,8 @@ export default function ReportsPanel() {
           {kpi(t.reportVat, n(s.vat))}
           {kpi(t.reportService, n(s.service))}
           {kpi(t.posTalabat, `${s.talabatOrders} · ${n(s.talabatSales)}`)}
+          {kpi(t.reportTipsCash, n(s.tipsCash ?? 0))}
+          {kpi(t.reportTipsCard, n(s.tipsCard ?? 0))}
         </div>
 
         {(s.unpaid > 0 || s.cancelled > 0) && (
