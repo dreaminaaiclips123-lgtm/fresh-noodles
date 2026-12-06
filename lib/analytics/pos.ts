@@ -113,7 +113,7 @@ export const isPosKey = (key: string) => key.startsWith("fn:pos:");
 
 const TYPES = ["walk_in", "dine_in", "delivery", "talabat"] as const;
 const STATUSES = ["new", "ready", "cancelled"] as const;
-const PAYMENTS = ["cash", "card"] as const;
+const PAYMENTS = ["cash", "card", "split"] as const;
 
 export type PosOrder = {
   id: string;
@@ -122,6 +122,9 @@ export type PosOrder = {
   status: (typeof STATUSES)[number];
   /** Null until paid at checkout; Talabat orders are paid through Talabat. */
   payment: (typeof PAYMENTS)[number] | null;
+  /** The cash and card parts (a split bill pays some of each). */
+  paidCash?: number | null;
+  paidCard?: number | null;
   total: number;
   deliveryFee: number;
   vat: number;
@@ -186,6 +189,8 @@ export function parsePosPayload(raw: unknown): { orders: PosOrder[]; shifts: Pos
       type,
       status,
       payment,
+      paidCash: money(o.paidCash),
+      paidCard: money(o.paidCard),
       total,
       deliveryFee: money(o.deliveryFee) ?? 0,
       vat: money(o.vat) ?? 0,
@@ -325,8 +330,11 @@ export function summarize(list: PosOrder[]): DaySummary {
     d.sales += o.total;
     d.vat += o.vat ?? 0;
     d.service += o.service ?? 0;
-    if (o.payment) d[o.payment] += o.total;
-    else d.unpaid++;
+    if (o.payment) {
+      // A split bill counts its cash part as cash and the rest as card.
+      d.cash += o.paidCash ?? (o.payment === "cash" ? o.total : 0);
+      d.card += o.paidCard ?? (o.payment === "card" ? o.total : 0);
+    } else d.unpaid++;
     d.byHour[cairoHour(o.createdAt)] += o.total;
     (d.byType[o.type] ??= { count: 0, total: 0 }).count++;
     d.byType[o.type].total += o.total;
