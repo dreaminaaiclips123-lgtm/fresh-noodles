@@ -202,6 +202,23 @@ export const MENU: MenuCategory[] = [
         price: 140,
         image: "/menu/teriyaki-fries.jpg",
       },
+      {
+        id: "chicken-korean-wings",
+        name: "Chicken Korean Wings",
+        description:
+          "Chicken wings in a savory Korean glaze, sweet, spicy and umami, served crispy and golden.",
+        originalPrice: 275,
+        price: 275,
+      },
+      {
+        id: "chicken-dynamite-wings",
+        name: "Chicken Dynamite Wings",
+        description:
+          "Chicken wings coated in a fiery spice blend, fried golden and crispy, served with a tangy dipping sauce.",
+        originalPrice: 275,
+        price: 275,
+        spicy: 1,
+      },
     ],
   },
   {
@@ -280,6 +297,30 @@ export const MENU: MenuCategory[] = [
         spicy: 1,
         image: "/menu/indian-chicken-curry.jpg",
       },
+      {
+        id: "beef-sizzling",
+        name: "Beef Sizzling",
+        description:
+          "Beef strips with bell peppers, onions, and shiitake mushrooms, served hot on a cast iron plate.",
+        originalPrice: 450,
+        price: 450,
+      },
+      {
+        id: "mix-seafood-sizzling",
+        name: "Mix Seafood Sizzling",
+        description:
+          "Shrimp and calamari with bell peppers, onions, shiitake mushrooms, and aromatic spices, served sizzling.",
+        originalPrice: 490,
+        price: 490,
+      },
+      {
+        id: "sizzling-chicken-plate",
+        name: "Sizzling Chicken Plate",
+        description:
+          "Chicken with aromatic spices on a sizzling hot plate, served with rice or noodles.",
+        originalPrice: 400,
+        price: 400,
+      },
     ],
   },
   {
@@ -306,6 +347,13 @@ export const MENU: MenuCategory[] = [
         description: "Lemon-lime flavored soft drink.",
         originalPrice: 35,
         price: 35,
+      },
+      {
+        id: "red-bull",
+        name: "Red Bull",
+        description: "Energy drink.",
+        originalPrice: 100,
+        price: 100,
       },
     ],
   },

@@ -69,16 +69,32 @@ const NAME_TO_ID = {
   "Soya Sauce": "soya-sauce",
   "Lauo Japanese Spicy Oil": "japanese-spicy-oil",
   "Teriyaki Sauce": "teriyaki-sauce",
+  // Added 2026-12-07.
+  "Chicken Korean wings": "chicken-korean-wings",
+  "Chicken Dynamite wings": "chicken-dynamite-wings",
+  "Beef sizzling": "beef-sizzling",
+  "Mix seafood sizzling": "mix-seafood-sizzling",
+  "Sizzling Chicken Plate": "sizzling-chicken-plate",
+  "Red Bull": "red-bull",
 };
 
 // Talabat items the owner chose not to list on the website (2026-11-15). Skipped, not reported.
-const IGNORED_TALABAT = new Set(["Thai Beef Salad", "Fast Appetizer", "Fast Break"]);
+// Vegan mushroom dishes are a Christian-fasting-only menu (owner, 2026-12-07).
+const IGNORED_TALABAT = new Set([
+  "Thai Beef Salad",
+  "Fast Appetizer",
+  "Fast Break",
+  "Vegan mushrooms with sweet and sour sauce",
+  "Vegan mushrooms with spicy Szechuan sauce",
+  "Vegan mushrooms with sizzling sauce",
+]);
 
 // Shown at full price on the menu; discounted only in the cart.
 const FULL_PRICE_IDS = new Set([
   "water",
   "v-cola",
   "7-up",
+  "red-bull",
   "spicy-sauce",
   "soya-sauce",
   "japanese-spicy-oil",
