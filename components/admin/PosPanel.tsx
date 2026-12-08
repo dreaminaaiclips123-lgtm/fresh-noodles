@@ -46,10 +46,14 @@ export function updateState(stats: Pick<PosStats, "updateRequestedAt" | "updateP
   const index = STAGE_ORDER.indexOf(stage);
   const total = STAGE_ORDER.reduce((sum, s) => sum + STAGE_SECONDS[s], 0);
   const before = STAGE_ORDER.slice(0, index).reduce((sum, s) => sum + STAGE_SECONDS[s], 0);
-  const inStage = Math.min(Math.max(0, (now - since) / 1000), STAGE_SECONDS[stage] * 0.95);
+  // While downloading, the PC reports real progress; otherwise estimate from the time spent.
+  const real = stage === "download" && p?.stage === "download" && typeof p.percent === "number" ? p.percent : null;
+  const inStage =
+    real !== null ? (STAGE_SECONDS.download * real) / 100 : Math.min(Math.max(0, (now - since) / 1000), STAGE_SECONDS[stage] * 0.95);
   const done = before + inStage;
   const minutesLeft = Math.max(1, Math.ceil((total - done) / 60));
-  return { active: true as const, stage, step: index + 1, steps: STAGE_ORDER.length, percent: Math.round((done / total) * 100), minutesLeft };
+  const mb = stage === "download" && p?.stage === "download" ? { got: p.mb, total: p.totalMb } : null;
+  return { active: true as const, stage, step: index + 1, steps: STAGE_ORDER.length, percent: Math.round((done / total) * 100), minutesLeft, mb };
 }
 
 function UpdateProgressBar({ stats, now }: { stats: PosStats; now: number }) {
@@ -75,6 +79,12 @@ function UpdateProgressBar({ stats, now }: { stats: PosStats; now: number }) {
           {state.step}/{state.steps} · {labels[state.stage]}
         </p>
         <p className="tabular-nums text-muted">
+          {state.mb?.got !== undefined && (
+            <span className="font-semibold text-ink">
+              {state.mb.got.toFixed(1)}
+              {state.mb.total ? ` / ${state.mb.total.toFixed(1)}` : ""} MB ·{" "}
+            </span>
+          )}
           {t.posProgressAbout} {state.minutesLeft} {t.posProgressMinLeft}
         </p>
       </div>
@@ -90,6 +100,9 @@ function ShopPc({ stats, now, isSuper, onRequested }: { stats: PosStats; now: nu
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const update = stats.pc?.update;
+  const active = Boolean(updateState(stats, now)?.active);
+  // Nothing new to install: the PC already runs the latest release (unknown release: keep the button).
+  const upToDate = Boolean(stats.latestRelease && stats.pc?.version === stats.latestRelease.version);
 
   const cancelUpdate = async () => {
     setBusy(true);
@@ -134,17 +147,18 @@ function ShopPc({ stats, now, isSuper, onRequested }: { stats: PosStats; now: nu
         )}
         {message && !stats.updateRequestedAt && <p role="status" className="font-semibold text-gold">{message}</p>}
       </div>
-      {isSuper && (
+      {isSuper && upToDate && !active && <p className="font-semibold text-muted">{t.posNoNewUpdate}</p>}
+      {isSuper && !upToDate && (
         <button
           type="button"
           onClick={requestUpdate}
-          disabled={busy || Boolean(updateState(stats, now)?.active)}
+          disabled={busy || active}
           className="pressable min-h-11 rounded-full border border-line px-5 font-bold text-ink hover:border-gold disabled:opacity-50"
         >
           {t.posUpdateNow}
         </button>
       )}
-      {isSuper && updateState(stats, now)?.active && (
+      {isSuper && active && (
         <button
           type="button"
           onClick={cancelUpdate}

@@ -16,6 +16,7 @@ export const posKeys = {
   pc: "fn:pos:pc",
   updateCommand: "fn:pos:cmd:update",
   updateProgress: "fn:pos:update:progress",
+  release: "fn:pos:release",
 };
 
 /** Where the shop PC is in an update, as its supervisor reports it. */
@@ -27,6 +28,15 @@ export type UpdateProgress = {
   startedAt: number;
   at: number;
   error?: string;
+  /** While downloading: megabytes received so far, the download's size (estimated), and percent done. */
+  mb?: number;
+  totalMb?: number;
+  percent?: number;
+};
+
+const bounded = (v: unknown, max: number) => {
+  const n = Number(v);
+  return typeof v === "number" && Number.isFinite(n) && n >= 0 && n <= max ? Math.round(n * 10) / 10 : undefined;
 };
 
 export function parseUpdateProgress(raw: unknown, now = Date.now()): UpdateProgress | null {
@@ -36,6 +46,9 @@ export function parseUpdateProgress(raw: unknown, now = Date.now()): UpdateProgr
   const startedAt = Number(p.startedAt);
   if (!stage || !Number.isFinite(startedAt) || startedAt <= 0) return null;
   const error = text(p.error, 200);
+  const mb = bounded(p.mb, 10_000);
+  const totalMb = bounded(p.totalMb, 10_000);
+  const percent = bounded(p.percent, 100);
   return {
     stage,
     from: text(p.from, 40),
@@ -43,7 +56,17 @@ export function parseUpdateProgress(raw: unknown, now = Date.now()): UpdateProgr
     startedAt: Math.min(startedAt, now),
     at: now,
     ...(error ? { error } : {}),
+    ...(mb !== undefined ? { mb } : {}),
+    ...(totalMb !== undefined ? { totalMb } : {}),
+    ...(percent !== undefined ? { percent } : {}),
   };
+}
+
+/** The newest version published for the shop PC (GitHub Actions reports it after each release). */
+export type ReleaseInfo = { version: string; at: number };
+
+export async function storeRelease(version: string, now = Date.now()) {
+  await run([["SET", posKeys.release, JSON.stringify({ version, at: now })]]);
 }
 
 export async function storeUpdateProgress(progress: UpdateProgress) {
@@ -437,7 +460,7 @@ export async function readPosStats(period: Period = "today", now = Date.now()) {
   const span = Math.max(days * 2, 14);
   const dayList = Array.from({ length: span }, (_, i) => addDays(today, -i)); // newest first
 
-  const [aggs, recentIds, shiftIds, lastSyncRaw, pcRaw, updateRaw, progressRaw] = await run([
+  const [aggs, recentIds, shiftIds, lastSyncRaw, pcRaw, updateRaw, progressRaw, releaseRaw] = await run([
     ["MGET", ...dayList.map(posKeys.agg)],
     ["ZREVRANGE", posKeys.day(today), 0, 14],
     ["ZREVRANGE", posKeys.shifts, 0, 9],
@@ -445,6 +468,7 @@ export async function readPosStats(period: Period = "today", now = Date.now()) {
     ["GET", posKeys.pc],
     ["GET", posKeys.updateCommand],
     ["GET", posKeys.updateProgress],
+    ["GET", posKeys.release],
   ]);
   const byDayMap = new Map<string, DaySummary>();
   ((aggs as unknown[]) ?? []).forEach((v, i) => byDayMap.set(dayList[i], parse<DaySummary>(v) ?? emptyDay()));
@@ -466,6 +490,7 @@ export async function readPosStats(period: Period = "today", now = Date.now()) {
     pc: parse<PcInfo>(pcRaw),
     updateRequestedAt: Number(updateRaw) || null,
     updateProgress: parse<UpdateProgress>(progressRaw),
+    latestRelease: parse<ReleaseInfo>(releaseRaw),
     current: totals(current),
     previous: totals(previous),
     byDay: dayList

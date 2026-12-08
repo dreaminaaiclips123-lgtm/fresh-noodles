@@ -12,7 +12,7 @@ export async function GET(req: Request) {
   const period: Period = asked === "week" || asked === "month" ? asked : "today";
   try {
     const stats = await readPosStats(period);
-    const body = admin.role === "superadmin" ? stats : { ...stats, pc: null, updateRequestedAt: null, updateProgress: null };
+    const body = admin.role === "superadmin" ? stats : { ...stats, pc: null, updateRequestedAt: null, updateProgress: null, latestRelease: null };
     return Response.json(body, { headers: { "Cache-Control": "no-store" } });
   } catch (err) {
     console.error("POS stats failed:", err instanceof Error ? err.message : "unknown");
