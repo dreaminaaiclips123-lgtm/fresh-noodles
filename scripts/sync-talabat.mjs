@@ -1,16 +1,18 @@
 // Syncs lib/menu.ts prices with the live Talabat listing.
-// Rule: website discount = Talabat discount + EXTRA_PERCENT, applied to
-// Talabat's original price. Drinks and sauces are shown at full price; the
-// cart discounts them (see cartUnitPrice in lib/menu.ts).
+// Rule (owner, 2026-12-11): every dish gets the same discount, which is the
+// highest discount on any Talabat dish + EXTRA_PERCENT, applied to Talabat's
+// original price. Drinks and sauces are shown at full price; the cart
+// discounts them (see cartUnitPrice in lib/menu.ts).
+// Talabat's own prices go to lib/talabat-prices.json for the staff portal's
+// Talabat orders (app/api/menu), since they now differ from the website's.
 // Prints a JSON report; writes only on --write.
 import { execFileSync } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
 
 const TALABAT_URL = "https://www.talabat.com/egypt/restaurant/1000294/fresh-nodles?aid=9290";
 const MENU_FILE = new URL("../lib/menu.ts", import.meta.url);
+const TALABAT_PRICES_FILE = new URL("../lib/talabat-prices.json", import.meta.url);
 // Owner asked (2026-10-14) to match Talabat exactly until further notice; set back to 5 when asked.
-// The staff portal charges the menu price for Talabat orders (app/api/menu), which is only
-// right while this is 0. Give Talabat orders their own price before changing it.
 const EXTRA_PERCENT = 0;
 
 // Talabat item name -> website item id.
@@ -162,7 +164,16 @@ for (const c of categories) {
 }
 if (talabat.size < 20) fail(`only ${talabat.size} items parsed; refusing to update`);
 
+// The one discount for every dish: the highest discount on any mapped Talabat dish.
+let maxTalabatPct = 0;
+for (const [name, t] of talabat) {
+  const id = NAME_TO_ID[name];
+  if (!id || IGNORED_TALABAT.has(name) || FULL_PRICE_IDS.has(id)) continue;
+  maxTalabatPct = Math.max(maxTalabatPct, Math.round((1 - t.price / t.original) * 100));
+}
+
 let src = readFileSync(MENU_FILE, "utf8");
+const talabatPrices = {};
 const changes = [];
 const matchedIds = new Set();
 const unmapped = [];
@@ -175,8 +186,9 @@ for (const [name, t] of talabat) {
     continue;
   }
   matchedIds.add(id);
+  talabatPrices[id] = t.price;
   const talabatPct = Math.round((1 - t.price / t.original) * 100);
-  const sitePct = FULL_PRICE_IDS.has(id) ? 0 : talabatPct + EXTRA_PERCENT;
+  const sitePct = FULL_PRICE_IDS.has(id) ? 0 : maxTalabatPct + EXTRA_PERCENT;
   if (sitePct < 0 || sitePct > 90) fail(`bad discount ${sitePct}% for ${name}`);
   const sitePrice = Math.floor(t.original * (1 - sitePct / 100) + 0.5);
 
@@ -200,14 +212,27 @@ for (const [name, t] of talabat) {
 const siteIds = [...src.matchAll(/^\s+id: "([a-z0-9-]+)",\n\s+name:/gm)].map((x) => x[1]);
 const missingOnTalabat = siteIds.filter((id) => !matchedIds.has(id));
 
-if (process.argv.includes("--write") && changes.length) writeFileSync(MENU_FILE, src);
+const sortedTalabat = Object.fromEntries(Object.entries(talabatPrices).sort(([a], [b]) => a.localeCompare(b)));
+const talabatJson = JSON.stringify(sortedTalabat, null, 2) + "\n";
+let oldTalabatJson = "";
+try {
+  oldTalabatJson = readFileSync(TALABAT_PRICES_FILE, "utf8");
+} catch {}
+const talabatPricesChanged = talabatJson !== oldTalabatJson;
+
+if (process.argv.includes("--write")) {
+  if (changes.length) writeFileSync(MENU_FILE, src);
+  if (talabatPricesChanged) writeFileSync(TALABAT_PRICES_FILE, talabatJson);
+}
 
 console.log(
   JSON.stringify(
     {
       ok: true,
       talabatItems: talabat.size,
+      websiteDiscountPercent: maxTalabatPct + EXTRA_PERCENT,
       changed: changes.length,
+      talabatPricesChanged,
       changes,
       newOnTalabatNotOnSite: unmapped,
       onSiteButMissingFromTalabat: missingOnTalabat,

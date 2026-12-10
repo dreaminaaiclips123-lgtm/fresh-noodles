@@ -208,7 +208,7 @@ export const MENU: MenuCategory[] = [
         description:
           "Chicken wings in a savory Korean glaze, sweet, spicy and umami, served crispy and golden.",
         originalPrice: 275,
-        price: 275,
+        price: 193,
       },
       {
         id: "chicken-dynamite-wings",
@@ -216,7 +216,7 @@ export const MENU: MenuCategory[] = [
         description:
           "Chicken wings coated in a fiery spice blend, fried golden and crispy, served with a tangy dipping sauce.",
         originalPrice: 275,
-        price: 275,
+        price: 193,
         spicy: 1,
       },
     ],
@@ -303,7 +303,7 @@ export const MENU: MenuCategory[] = [
         description:
           "Beef strips with bell peppers, onions, and shiitake mushrooms, served hot on a cast iron plate.",
         originalPrice: 450,
-        price: 450,
+        price: 315,
       },
       {
         id: "mix-seafood-sizzling",
@@ -311,7 +311,7 @@ export const MENU: MenuCategory[] = [
         description:
           "Shrimp and calamari with bell peppers, onions, shiitake mushrooms, and aromatic spices, served sizzling.",
         originalPrice: 490,
-        price: 490,
+        price: 343,
       },
       {
         id: "sizzling-chicken-plate",
@@ -319,7 +319,7 @@ export const MENU: MenuCategory[] = [
         description:
           "Chicken with aromatic spices on a sizzling hot plate, served with rice or noodles.",
         originalPrice: 400,
-        price: 400,
+        price: 280,
       },
     ],
   },
@@ -379,7 +379,7 @@ export const MENU: MenuCategory[] = [
         description:
           "Tender chicken udon noodles stir-fried with crispy fried chicken pieces, bell peppers, onions, and aromatic spices in a savory sauce.",
         originalPrice: 370,
-        price: 370,
+        price: 259,
         featured: true,
         image: "/menu/chicken-udon-noodles.jpg",
       },

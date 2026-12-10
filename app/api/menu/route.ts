@@ -1,11 +1,13 @@
 import { createHash } from "node:crypto";
 import { MENU, cartUnitPrice } from "@/lib/menu";
+import TALABAT_PRICES from "@/lib/talabat-prices.json";
 
 const ORIGIN = "https://www.fresh-noodles.com";
 
 // Read-only menu for the staff portal. Delivery uses the price the website
-// cart charges; Talabat uses the menu price, which matches Talabat while the
-// sync's EXTRA_PERCENT is 0. If that changes, Talabat prices need their own field.
+// cart charges; Talabat uses Talabat's own price, which the daily sync
+// (scripts/sync-talabat.mjs) writes to lib/talabat-prices.json.
+const talabatPrices: Record<string, number> = TALABAT_PRICES;
 export function GET() {
   const items = MENU.flatMap((category) =>
     category.items.map((item) => ({
@@ -15,7 +17,7 @@ export function GET() {
       categoryTitle: category.title,
       originalPrice: item.originalPrice,
       price: cartUnitPrice(item),
-      talabatPrice: item.price,
+      talabatPrice: talabatPrices[item.id] ?? item.price,
       image: item.image ? `${ORIGIN}${item.image}` : null,
       options: item.options ?? null,
     }))
