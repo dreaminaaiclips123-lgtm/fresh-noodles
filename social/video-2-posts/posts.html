@@ -22,7 +22,8 @@ h1{margin-top:22px;font:400 150px/.88 'Bebas Neue';letter-spacing:.01em;text-sha
 <script>
 const P={
  before:{img:'store.jpg',pos:'center',shade:'linear-gradient(180deg,rgba(0,0,0,.1) 0%,rgba(0,0,0,0) 45%,rgba(8,6,5,.7) 75%,rgba(8,6,5,.95) 100%)',txt:'bottom:84px',k:'Fresh Noodles',h:'Your table<br>is waiting.',s:'Agora Mall &nbsp;·&nbsp; Arabella Plaza'},
- after:{img:'../../public/menu/spicy-szechuan-chicken.jpg',pos:'center 65%',shade:'linear-gradient(180deg,rgba(8,6,5,.92) 0%,rgba(8,6,5,.6) 30%,rgba(0,0,0,0) 55%)',txt:'top:84px',k:'Cooked to order',h:'Straight off<br>the wok.',s:'Hot, fresh and made the moment you order.'}
+ after:{img:'../../public/menu/spicy-szechuan-chicken.jpg',pos:'center 65%',shade:'linear-gradient(180deg,rgba(8,6,5,.92) 0%,rgba(8,6,5,.6) 30%,rgba(0,0,0,0) 55%)',txt:'top:84px',k:'Cooked to order',h:'Straight off<br>the wok.',s:'Hot, fresh and made the moment you order.'},
+after2:{img:'pull.jpg',pos:'center',shade:'linear-gradient(180deg,rgba(0,0,0,0) 0%,rgba(0,0,0,0) 46%,rgba(8,6,5,.88) 66%,rgba(8,6,5,.98) 100%)',txt:'bottom:84px',k:'Fresh Noodles',h:'Fresh is<br>in the name.',s:'Tossed in the wok and served hot.'}
 }[location.search.slice(1)];
 ph.style.backgroundImage=`url(${P.img})`;ph.style.backgroundPosition=P.pos;shade.style.background=P.shade;txt.style.cssText=P.txt;
 k.textContent=P.k;h.innerHTML=P.h;s.innerHTML=P.s;
