@@ -1,0 +1,48 @@
+<!DOCTYPE html><html><head><meta charset="utf-8">
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Inter:wght@600;700&display=block" rel="stylesheet">
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+:root{--red:#d93b25;--cream:#fff1dc;--char:#1c1311;--broth:#f2a33a}
+html,body{width:1080px;height:1350px}
+body{background:var(--red);font-family:Inter,sans-serif;position:relative;overflow:hidden}
+h1{position:absolute;left:0;right:0;text-align:center;font:400 300px/.8 'Bebas Neue';letter-spacing:-.005em}
+.t1{top:78px;color:var(--cream)}
+.t2{top:958px;color:var(--char)}
+svg.art{position:absolute;left:50%;top:262px;width:720px;transform:translateX(-50%)}
+.foot{position:absolute;left:70px;right:70px;bottom:58px;display:flex;justify-content:space-between;align-items:center;font:700 26px Inter;letter-spacing:.06em;color:var(--cream);text-transform:uppercase}
+.foot span{opacity:.92}
+.logo{width:84px;height:84px;border-radius:50%;background:url(../../public/brand/logo.jpg) -31px -17px/139px no-repeat;border:4px solid var(--cream)}
+</style></head><body>
+<h1 class="t1">Cold out.</h1>
+<svg class="art" viewBox="0 0 720 640">
+ <g fill="none" stroke="var(--cream)" stroke-width="24" stroke-linecap="round" transform="translate(0 70) scale(1 .82)">
+  <path d="M250 300 C 210 250, 290 210, 250 160 S 290 70, 250 20"/>
+  <path d="M360 290 C 320 240, 400 200, 360 150 S 400 60, 360 10"/>
+  <path d="M470 300 C 430 250, 510 210, 470 160 S 510 70, 470 20"/>
+ </g>
+ <!-- chopsticks -->
+ <g stroke="var(--char)" stroke-width="20" stroke-linecap="round">
+  <line x1="470" y1="400" x2="690" y2="200"/>
+  <line x1="500" y1="415" x2="712" y2="250"/>
+ </g>
+ <!-- bowl body -->
+ <path d="M40 400 A320 230 0 0 0 680 400 Z" fill="var(--char)"/>
+ <rect x="270" y="610" width="180" height="26" rx="10" fill="var(--char)"/>
+ <path d="M86 470 Q360 520 634 470" fill="none" stroke="var(--red)" stroke-width="14" stroke-linecap="round"/>
+ <!-- rim + broth -->
+ <ellipse cx="360" cy="400" rx="322" ry="62" fill="var(--char)"/>
+ <ellipse cx="360" cy="398" rx="290" ry="44" fill="var(--broth)"/>
+ <!-- noodles -->
+ <g fill="none" stroke="var(--cream)" stroke-width="9" stroke-linecap="round">
+  <path d="M120 400 q30 -22 60 0 t60 0 t60 0"/>
+  <path d="M150 418 q30 -18 60 0 t60 0"/>
+ </g>
+ <!-- egg -->
+ <ellipse cx="400" cy="392" rx="48" ry="22" fill="#fffaf0"/>
+ <ellipse cx="400" cy="392" rx="22" ry="11" fill="#f6b21b"/>
+ <!-- scallions -->
+ <g fill="#6b9a3a"><circle cx="300" cy="384" r="7"/><circle cx="320" cy="404" r="6"/><circle cx="500" cy="404" r="7"/><circle cx="530" cy="388" r="6"/></g>
+</svg>
+<h1 class="t2">Soup in.</h1>
+<div class="foot"><span>Ramen · Laksa · Tom Yum · Wonton</span><div class="logo"></div></div>
+</body></html>
