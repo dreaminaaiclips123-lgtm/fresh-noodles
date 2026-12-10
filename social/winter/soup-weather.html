@@ -16,7 +16,8 @@ h1{position:absolute;left:72px;top:640px;font:400 176px/.86 'Bebas Neue';letter-
 .list{position:absolute;left:72px;right:72px;top:830px}
 .row{display:flex;align-items:baseline;gap:16px;padding:19px 0;border-bottom:1px solid oklch(97% .01 80 / .12)}
 .row:last-child{border:0}
-.row .n{font:500 30px Inter;white-space:nowrap}
+.row .n{font:500 32px Inter;white-space:nowrap}
+.row:before{content:"";width:10px;height:10px;border-radius:50%;background:var(--gold);align-self:center}
 .row .d{flex:1;border-bottom:2px dotted oklch(97% .01 80 / .25);transform:translateY(-8px)}
 .row .p{font:400 46px/1 'Bebas Neue';color:var(--gold);letter-spacing:.03em;white-space:nowrap}
 .row .p small{font-size:24px;color:var(--muted);margin-left:6px}
@@ -31,7 +32,7 @@ h1{position:absolute;left:72px;top:640px;font:400 176px/.86 'Bebas Neue';letter-
 <div class="grain"></div>
 <script>
 const soups=[['Tom Yum Shrimp Soup',300],['Chicken Ramen Soup',370],['Chicken Laksa Soup',370],['Beef Korean Ramen Soup',370],['Shrimp Laksa Soup',400]];
-list.innerHTML=soups.map(([n,p])=>`<div class="row"><span class="n">${n}</span><span class="d"></span><span class="p">${p}<small>EGP</small></span></div>`).join('');
+list.innerHTML=soups.map(([n,p])=>`<div class="row"><span class="n">${n}</span></div>`).join('');
 let s=7;const r=()=>(s=(s*9301+49297)%233280)/233280;
 fl.innerHTML=Array.from({length:38},()=>{const z=r();const sz=3+z*7;return `<i style="left:${r()*1080}px;top:${r()*720}px;width:${sz}px;height:${sz}px;opacity:${.15+z*.35}"></i>`}).join('');
 </script></body></html>
