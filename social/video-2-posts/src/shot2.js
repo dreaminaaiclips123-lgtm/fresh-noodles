@@ -1,0 +1,2 @@
+const {chromium}=require('playwright');(async()=>{const b=await chromium.launch();const p=await b.newPage({viewport:{width:1080,height:1350}});
+for(const v of ['before','after-1','after-2','after-3','after-4','after-5']){await p.goto('file://'+process.argv[2]+'/v-'+v+'.html',{waitUntil:'networkidle'});await p.evaluate(()=>document.fonts.ready);await p.screenshot({path:process.argv[2]+'/out-'+v+'.png'});}await b.close()})()
