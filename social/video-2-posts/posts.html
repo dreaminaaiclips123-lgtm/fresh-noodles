@@ -1,0 +1,29 @@
+<!DOCTYPE html><html><head><meta charset="utf-8">
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Inter:wght@500;600&display=block" rel="stylesheet">
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+:root{--ink:oklch(97% .01 80);--gold:oklch(80% .14 75);--muted:oklch(82% .02 80)}
+html,body{width:1080px;height:1350px}
+body{background:#0b0807;color:var(--ink);font-family:Inter,sans-serif;position:relative;overflow:hidden}
+.ph{position:absolute;inset:0;background-size:cover;filter:contrast(1.06) saturate(.92) brightness(.92)}
+.shade{position:absolute;inset:0}
+.vig{position:absolute;inset:0;background:radial-gradient(ellipse 75% 65% at 50% 45%,transparent 55%,rgba(0,0,0,.55) 100%)}
+.grain{position:absolute;inset:-50%;opacity:.16;mix-blend-mode:overlay;background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='300' height='300'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>")}
+.mark{position:absolute;top:56px;right:56px;width:78px;height:78px;border-radius:50%;background:url(../../public/brand/logo.jpg) -28px -15px/129px no-repeat;border:3px solid var(--ink);opacity:.95}
+.txt{position:absolute;left:72px;right:72px}
+.kick{font:600 22px Inter;letter-spacing:.32em;text-transform:uppercase;color:var(--gold);display:flex;align-items:center;gap:18px}
+.kick:before{content:"";width:48px;height:2px;background:var(--gold)}
+h1{margin-top:22px;font:400 150px/.88 'Bebas Neue';letter-spacing:.01em;text-shadow:0 6px 40px rgba(0,0,0,.5)}
+.sub{margin-top:24px;font:500 30px/1.4 Inter;color:var(--muted)}
+</style></head><body>
+<div class="ph" id="ph"></div><div class="shade" id="shade"></div><div class="vig"></div><div class="grain"></div>
+<div class="mark"></div>
+<div class="txt" id="txt"><div class="kick" id="k"></div><h1 id="h"></h1><div class="sub" id="s"></div></div>
+<script>
+const P={
+ before:{img:'store.jpg',pos:'center',shade:'linear-gradient(180deg,rgba(0,0,0,.1) 0%,rgba(0,0,0,0) 45%,rgba(8,6,5,.7) 75%,rgba(8,6,5,.95) 100%)',txt:'bottom:84px',k:'Fresh Noodles',h:'Your table<br>is waiting.',s:'Agora Mall &nbsp;·&nbsp; Arabella Plaza'},
+ after:{img:'../../public/menu/spicy-szechuan-chicken.jpg',pos:'center 65%',shade:'linear-gradient(180deg,rgba(8,6,5,.92) 0%,rgba(8,6,5,.6) 30%,rgba(0,0,0,0) 55%)',txt:'top:84px',k:'Cooked to order',h:'Straight off<br>the wok.',s:'Hot, fresh and made the moment you order.'}
+}[location.search.slice(1)];
+ph.style.backgroundImage=`url(${P.img})`;ph.style.backgroundPosition=P.pos;shade.style.background=P.shade;txt.style.cssText=P.txt;
+k.textContent=P.k;h.innerHTML=P.h;s.innerHTML=P.s;
+</script></body></html>
